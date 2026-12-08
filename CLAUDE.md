@@ -10,7 +10,7 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
 - `main.py` skickar `snapshot` + `state`-meddelanden till webbläsaren via `/api/ws`; anrop går via `POST /api/call`
   och kontrolleras mot `ALLOWED_SERVICES` i `model.py` (tjänst + entity_id måste höra till domänen).
 - Frontend: `app/web/app.js` (vyer via hash-routing `#/rum/<id>`, `#/kategori/<id>`, `#/favoriter`, `#/installningar`),
-  `icons.js` (egna SVG-ikoner), `style.css`. Delar som ändras live har `data-live` och renderas om vid tillståndsändring;
+  `pages.js` (egna sidor: sektioner, väljare, dra och släpp), `icons.js` (egna SVG-ikoner), `style.css`. Delar som ändras live har `data-live` och renderas om vid tillståndsändring;
   rutor uppdateras via `data-eid`.
 
 ## Arbetssätt
@@ -20,6 +20,8 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
 - Push kräver användarens GitHub-token (be användaren skriva in den själv, spara aldrig i filer/git-config).
 
 ## Status
-- 2026-12-08: version 0.1.0 byggd och testad i demoläge (pytest + Chrome-skärmdumpar). Inte testad mot användarens riktiga HA.
+- 2026-12-08: 0.1.0 byggd; 0.1.1 rättade ett osynligt lager (`.sheet-wrap` hade display:grid som slog ut `hidden`) som
+  blockerade alla klick i riktig HA – testa därför alltid med riktiga musklick via CDP (Input.dispatchMouseEvent), inte el.click().
+- 0.2.0: egna sidor (`prefs.pages`, `app/web/pages.js`) efter att användaren ville kunna bygga sin egen panel med egna kategorier.
 - Idéer: väderprognos (weather.get_forecasts), egna kategorier/grupper, ljust tema, larmpanel med kod, energivy som
   länkar till Energistyrning, kamera-livestream.

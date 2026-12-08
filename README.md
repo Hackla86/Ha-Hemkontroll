@@ -6,6 +6,8 @@ En snygg kontrollpanel för huset som ersätter de vanliga dashboarderna. Allt h
 ![Översikt](skarmdumpar/1-oversikt.png)
 
 ## Funktioner
+- **Egna sidor** – bygg din egen panel: egna sektioner (kategorier), välj exakt vilka enheter och rum som ska synas,
+  dra och släpp för att ändra ordning och välj storlek på rutorna (liten, normal, bred, stor). Valfri sida kan vara startsida.
 - **Översikt** med hälsning, klocka, väder, status (tända lampor, öppna fönster, olåsta lås, media) och "Släck allt".
 - **Rum** grupperade per våning, med temperatur, luftfuktighet och en knapp som tänder/släcker hela rummet.
 - **Kategorier**: alla lampor, all klimatstyrning, alla persienner osv. – grupperade per rum.
@@ -44,4 +46,5 @@ HA_URL=http://homeassistant.local:8123 HA_TOKEN=<long-lived token> DATA_DIR=./de
 | `app/prefs.py` | Favoriter, dolda enheter, egna namn, rumsordning, färgtema (`/data/prefs.json`). |
 | `app/main.py` | Webbserver (Ingress), REST + WebSocket till webbläsaren. |
 | `app/demo.py` | Simulerat hus (`DEMO=1`). |
+| `app/web/pages.js` | Egna sidor: sektioner, väljare, dra och släpp. |
 | `app/web/` | Gränssnittet – ren JS/CSS, inga beroenden, ingen byggprocess. |

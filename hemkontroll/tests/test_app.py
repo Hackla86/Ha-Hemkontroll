@@ -106,3 +106,20 @@ async def test_history_and_images(client):
     assert r.status == 400
     r = await client.get("/api/image", params={"path": "/api/media_player_proxy/media_player.vardagsrum?token=abc&cache=1"})
     assert r.status == 200
+
+
+async def test_custom_pages(client):
+    page = {"id": "p1", "title": "  Kväll ", "icon": "moon", "sections": [
+        {"id": "s1", "title": "Lampor", "kind": "entities",
+         "items": [{"id": "light.kok_tak", "size": "big"}, "light.kok_bank", {"id": "light.kok_tak"}, {"id": "x.y", "size": "jättestor"}]},
+        {"id": "s2", "title": "", "kind": "rooms", "items": [{"id": "kok"}]}]}
+    r = await client.post("/api/prefs", json={"pages": [page], "start_page": "p1", "show_rooms": False})
+    prefs = (await r.json())["prefs"]
+    p = prefs["pages"][0]
+    assert p["title"] == "Kväll" and prefs["start_page"] == "p1" and prefs["show_rooms"] is False
+    assert p["sections"][0]["items"] == [{"id": "light.kok_tak", "size": "big"}, {"id": "light.kok_bank", "size": "normal"},
+                                        {"id": "x.y", "size": "normal"}]
+    assert p["sections"][1]["kind"] == "rooms"
+    for bad in ({"pages": [{"id": "../x"}]}, {"pages": [page, page]}, {"start_page": "a b"}, {"show_rooms": "ja"}):
+        r = await client.post("/api/prefs", json=bad)
+        assert r.status == 400, bad

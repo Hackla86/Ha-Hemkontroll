@@ -13,7 +13,7 @@ from .ha_link import BaseLink, HAError, HALink
 from .model import build_model, service_allowed
 from .prefs import PrefsStore
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 IMAGE_PATH_RE = re.compile(r"^/api/(media_player_proxy|image_proxy|camera_proxy)/[a-z_]+\.[a-z0-9_]+(\?[\w=&%.\-]*)?$")

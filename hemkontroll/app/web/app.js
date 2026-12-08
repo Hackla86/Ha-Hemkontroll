@@ -58,6 +58,11 @@ function applySnapshot(m) {
   S.model = { floors: m.floors, areas: m.areas, entities: m.entities, categories: m.categories, weather: m.weather };
   S.states = m.states; S.prefs = m.prefs; S.connected = m.connected; S.version = m.version;
   S.hidden = new Set(S.prefs.hidden || []);
+  if (!S.started) {
+    S.started = true;
+    const sp = S.prefs.start_page;
+    if (sp && (S.prefs.pages || []).some((p) => p.id === sp) && !location.hash.replace(/^#\/?/, '')) history.replaceState(null, '', `#/sida/${sp}`);
+  }
   S.areaMap = Object.fromEntries(m.areas.map((a) => [a.id, a]));
   document.documentElement.style.setProperty('--accent', ACCENTS[S.prefs.accent] || ACCENTS.amber);
   banner();
@@ -317,7 +322,7 @@ function barValue(id) {
   return null;
 }
 
-function tileOpts(el) { return { strip: el.dataset.strip || '', fav: el.dataset.fav === '1', wide: el.classList.contains('wide') }; }
+function tileOpts(el) { return { strip: el.dataset.strip || '', fav: el.dataset.fav === '1', wide: el.classList.contains('wide'), size: el.dataset.size || '', sec: el.dataset.sec || '' }; }
 
 function tileHTML(id, opts = {}) {
   const e = ent(id);
@@ -325,9 +330,9 @@ function tileHTML(id, opts = {}) {
   const d = e.domain, on = isOn(id), unav = isUnav(id);
   const name = displayName(id, opts.strip);
   const bar = barValue(id);
-  const cls = ['tile', `d-${d}`, on && 'on', unav && 'unav', S.hidden.has(id) && 'is-hidden', opts.wide && 'wide',
+  const cls = ['tile', `d-${d}`, on && 'on', unav && 'unav', !opts.sec && S.hidden.has(id) && 'is-hidden', opts.wide && 'wide', opts.size && `size-${opts.size}`,
     (d === 'sensor') && 'sensor', d === 'camera' && 'camera wide'].filter(Boolean).join(' ');
-  const data = `data-eid="${esc(id)}" data-strip="${esc(opts.strip || '')}" data-fav="${opts.fav ? 1 : 0}"`;
+  const data = `data-eid="${esc(id)}" data-strip="${esc(opts.strip || '')}" data-fav="${opts.fav ? 1 : 0}"${opts.sec ? ` data-sec="${esc(opts.sec)}" data-size="${esc(opts.size || 'normal')}"` : ''}`;
   let inner;
   if (d === 'camera') {
     inner = `<img class="cam" loading="lazy" alt="" src="${BASE}api/camera/${encodeURIComponent(id)}?t=${Math.floor(Date.now() / 10000)}">
@@ -342,7 +347,7 @@ function tileHTML(id, opts = {}) {
       ${PRIMARY.has(d) && !S.edit ? `<button class="tile-more" data-more title="Fler inställningar" aria-label="Fler inställningar">${icon('dots')}</button>` : ''}`;
   }
   const fav = S.prefs.favorites.includes(id);
-  const edit = S.edit ? `<div class="tile-edit">
+  const edit = S.edit && opts.sec ? pageTileEdit(id, opts) : S.edit ? `<div class="tile-edit">
       ${opts.fav ? `<button data-move="-1" title="Flytta bakåt">${icon('left')}</button><button data-move="1" title="Flytta framåt">${icon('right')}</button>` : ''}
       <button data-fav-toggle class="${fav ? 'act' : ''}" title="${fav ? 'Ta bort från favoriter' : 'Lägg till i favoriter'}">${icon('star')}</button>
       <button data-hide-toggle class="${S.hidden.has(id) ? 'act' : ''}" title="${S.hidden.has(id) ? 'Visa igen' : 'Dölj'}">${icon(S.hidden.has(id) ? 'eyeoff' : 'eye')}</button>
@@ -373,6 +378,7 @@ function route() {
   if (view === 'rum' && id) return { view: 'area', id };
   if (view === 'kategori' && id) return { view: 'cat', id };
   if (view === 'favoriter') return { view: 'fav' };
+  if (view === 'sida' && id) return { view: 'page', id };
   if (view === 'installningar') return { view: 'settings' };
   return { view: 'home' };
 }
@@ -394,7 +400,7 @@ function render() {
   if (!S.model) return;
   $('#nav').innerHTML = LIVE.nav();
   const r = S.query ? { view: 'search' } : route();
-  const views = { home: viewHome, fav: viewFav, area: viewArea, cat: viewCat, settings: viewSettings, search: viewSearch };
+  const views = { page: viewPage, home: viewHome, fav: viewFav, area: viewArea, cat: viewCat, settings: viewSettings, search: viewSearch };
   const { title, html } = (views[r.view] || viewHome)(r.id);
   $('#title').textContent = title;
   document.title = `${title} · ${S.prefs.title || 'Hemkontroll'}`;
@@ -427,7 +433,10 @@ LIVE.nav = () => {
   const link = (href, ic, label, extra = '') => `<a href="${href}">${icon(ic)}<span>${esc(label)}</span>${extra}</a>`;
   const count = (n, cls = '') => (n ? `<b class="badge ${cls}">${n}</b>` : '');
   let html = `${link('#/', 'home', 'Översikt')}${link('#/favoriter', 'star', 'Favoriter', count(S.prefs.favorites.filter((f) => m.entities[f]).length, 'dim'))}`;
-  if (m.areas.length) {
+  html += '<h4>Mina sidor</h4>';
+  for (const p of S.prefs.pages || []) html += link(`#/sida/${p.id}`, p.icon, p.title);
+  html += `<button class="nav-add" data-new-page>${icon('plus')}<span>Ny sida</span></button>`;
+  if (m.areas.length && S.prefs.show_rooms !== false) {
     html += '<h4>Rum</h4>';
     const groups = floorGroups();
     for (const g of groups) {
@@ -435,8 +444,8 @@ LIVE.nav = () => {
       for (const a of g.areas) html += link(`#/rum/${encodeURIComponent(a.id)}`, roomIcon(a), a.name, count(lightsOn(areaEntities(a.id)).length));
     }
   }
-  html += '<h4>Kategorier</h4>';
-  for (const c of m.categories) {
+  if (S.prefs.show_categories !== false) html += '<h4>Kategorier</h4>';
+  for (const c of S.prefs.show_categories !== false ? m.categories : []) {
     const ids = entitiesWhere((e, id) => e.category === c.id && !S.hidden.has(id));
     const active = ['sensor', 'scene', 'control'].includes(c.id) ? 0 : ids.filter(isOn).length;
     html += link(`#/kategori/${c.id}`, c.icon, c.name, count(active));
@@ -617,7 +626,7 @@ function viewSearch() {
 function viewSettings() {
   const p = S.prefs;
   const hidden = p.hidden.filter((id) => S.model.entities[id]);
-  const html = `
+  const html = `${settingsPagesHTML()}
   <section class="card settings">
     <h2>Utseende</h2>
     <label class="field"><span>Namn på hemmet</span><input id="setTitle" maxlength="40" value="${esc(p.title)}"></label>
@@ -658,6 +667,7 @@ function openSheet(id) {
         <button class="btn" data-fav-toggle>${icon('star')}<span></span></button>
         <button class="btn" data-hide-toggle>${icon('eyeoff')}<span></span></button>
       </div>
+      ${addToPageHTML(id)}
       <p class="hint mono">${esc(id)}${e.device ? ` · ${esc(e.device)}` : ''}</p>
     </details>`;
   updateSheet();
@@ -1040,6 +1050,7 @@ function setupClicks() {
     const inSheet = t.closest('#sheet');
     const tile = t.closest('.tile');
     let b;
+    if (pageClick(t)) return;
     if ((b = t.closest('[data-close]')) || t.id === 'sheetWrap') { closeSheet(); return; }
     if ((b = t.closest('[data-fav-toggle]'))) { toggleFav(inSheet ? S.sheet : tile.dataset.eid); return; }
     if ((b = t.closest('[data-hide-toggle]'))) { toggleHidden(inSheet ? S.sheet : tile.dataset.eid); return; }
@@ -1104,7 +1115,7 @@ function setupClicks() {
   });
 
   $('#search').addEventListener('input', (ev) => { S.query = ev.target.value.trim(); render(); });
-  $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; render(); toast(S.edit ? 'Redigeringsläge: välj favoriter med stjärnan och dölj med ögat' : 'Ändringarna är sparade'); });
+  $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; render(); toast(S.edit ? (route().view === 'page' ? 'Redigera sidan: dra rutor för att flytta, ändra storlek, lägg till enheter' : 'Redigeringsläge: välj favoriter med stjärnan och dölj med ögat') : 'Ändringarna är sparade'); });
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
   document.addEventListener('change', (ev) => {
@@ -1123,7 +1134,7 @@ function tick() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  setupClicks(); setupSliders(); setupTileDrag();
+  setupClicks(); setupSliders(); setupTileDrag(); setupPages();
   connect();
   setInterval(tick, 15000);
   const firstTick = setInterval(() => { if (S.model) { tick(); clearInterval(firstTick); } }, 200);
