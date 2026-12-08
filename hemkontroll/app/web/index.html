@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Hemkontroll</title>
+  <link rel="stylesheet" href="static/style.css?v={{VERSION}}">
+</head>
+<body>
+  <div id="banner" class="banner" hidden></div>
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg></div>
+      <div><div id="brandTitle" class="brand-title">Hemmet</div><div class="brand-sub">Kontrollpanel</div></div>
+    </div>
+    <nav id="nav" data-live="nav"></nav>
+    <div class="side-foot">
+      <a href="#/installningar" class="foot-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Inställningar</span></a>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+  <main>
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn only-mobile" aria-label="Meny"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <h1 id="title">Laddar …</h1>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="search" type="search" placeholder="Sök lampa, rum, enhet …" autocomplete="off" aria-label="Sök">
+      </label>
+      <button id="editBtn" class="icon-btn" title="Redigera" aria-label="Redigera"></button>
+    </header>
+    <div id="view"><div class="loading"><div class="spinner"></div><p>Ansluter till Home Assistant …</p></div></div>
+  </main>
+  <div id="sheetWrap" class="sheet-wrap" hidden><div id="sheet" class="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="static/icons.js?v={{VERSION}}"></script>
+  <script src="static/app.js?v={{VERSION}}"></script>
+</body>
+</html>
