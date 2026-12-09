@@ -324,7 +324,7 @@ const WRENDER = {
       dt != null ? `<div class="w-row"><span>Skillnad fram/retur</span><b>${fmtNum(dt, 1)}°</b></div>` : '',
       row(w.level, w.level ? shortName(w.level) : '', 'level'),
       ...(w.extra || []).map((id) => row(id, shortName(id)))].join('');
-    const status = burning == null ? '' : `<span class="w-pill ${burning ? 'hot' : ''}">${icon('flame')}${burning ? 'Eldar' : 'Vilar'}</span>`;
+    const status = burning == null ? '' : `<span class="w-pill ${burning ? 'hot' : ''}">${icon('flame')}${burning ? 'Eldar' : 'Släckt'}</span>`;
     const pct = t == null ? 0 : clamp((t / max) * 100, 0, 100);
     const showFig = !['normal', 'small'].includes(size);
     return `${whead(w.title, showFig ? null : 'flame', status)}
@@ -591,7 +591,7 @@ const WRENDER = {
         <rect x="26" y="104" width="56" height="58" rx="9" fill="#141922" stroke="rgba(255,255,255,.14)"/>
         <rect x="34" y="114" width="40" height="38" rx="6" fill="url(#${g}w)"/>
         ${burning ? `<g class="flames"><path class="fl f1" d="M44 152c-5-8 1-13 3-19 3 6 7 8 5 14-1 3-5 6-8 5z" fill="#ffb43c"/><path class="fl f2" d="M53 153c-6-10 0-17 3-24 3 7 9 10 6 19-1 4-6 6-9 5z" fill="#ff8a2a"/><path class="fl f3" d="M62 152c-4-7 1-11 3-16 2 5 6 7 4 12-1 3-4 5-7 4z" fill="#ffd06b"/></g>` : ''}
-        <text x="54" y="226" text-anchor="middle" class="hr-lbl">${burning == null ? 'Panna' : burning ? 'Panna · eldar' : 'Panna · vilar'}</text>
+        <text x="54" y="226" text-anchor="middle" class="hr-lbl">${burning == null ? 'Panna' : burning ? 'Panna · eldar' : 'Panna · släckt'}</text>
       </g>
       <!-- tank -->
       <g class="hr-tank">
@@ -614,7 +614,9 @@ const WRENDER = {
       ${w.rad_pump ? pump(272, 150, rp, w.rad_pump, '') : ''}
     </svg>`;
     const pct = pts.length ? Math.round(clamp((pts.filter((p) => p.v != null).reduce((a, p) => a + p.v, 0) / (pts.filter((p) => p.v != null).length || 1) - lo) / (hi - lo), 0, 1) * 100) : null;
-    return `${whead(w.title, 'flame', pct != null && pts.some((p) => p.v != null) ? `<span class="w-big" title="Tankens laddning">${pct}<small>%</small></span>` : '')}${svg}`;
+    const pill = burning == null ? '' : `<button class="w-pill ${burning ? 'hot' : ''}" data-open-sheet="${esc(w.boiler_status)}" title="Pannans läge">${icon('flame')}${burning ? 'Eldar' : 'Släckt'}</button>`;
+    const charge = pct != null && pts.some((p) => p.v != null) ? `<span class="w-big" title="Tankens laddning">${pct}<small>%</small></span>` : '';
+    return `${whead(w.title, 'flame', `${pill}${charge}`)}${svg}`;
   },
 
   // ------------------------------------------------ knappar

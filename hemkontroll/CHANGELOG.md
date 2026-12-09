@@ -1,5 +1,9 @@
 # Ändringslogg
 
+## 0.4.2
+- Pannrumsvyn visar en bricka "Eldar"/"Släckt" uppe till höger när en givare för pannans drift är vald
+  (t.ex. en Shellys ingång som känner av brännaren). "Vilar" heter nu "Släckt".
+
 ## 0.4.1
 - Pannrumsvyn visar skillnaden mellan framledning och retur till huset (ΔT) när båda givarna är valda.
 
