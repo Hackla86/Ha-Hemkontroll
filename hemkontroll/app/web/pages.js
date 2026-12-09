@@ -2,7 +2,7 @@
 'use strict';
 
 const SIZE_ORDER = ['normal', 'wide', 'big', 'small'];
-const SIZE_NAMES = { small: 'Liten', normal: 'Normal', wide: 'Bred', big: 'Stor' };
+const SIZE_NAMES = { small: 'Liten', normal: 'Normal', wide: 'Bred', big: 'Stor', tall: 'Hög', full: 'Hel rad' };
 const PAGE_ICONS = ['grid', 'home', 'star', 'sofa', 'bed', 'kitchen', 'bath', 'desk', 'teddy', 'tree', 'garage', 'bulb',
   'thermo', 'speaker', 'tv', 'bolt', 'shield', 'camera', 'sparkle', 'sun', 'moon', 'robot', 'car', 'dining'];
 
@@ -11,7 +11,10 @@ const pages = () => S.prefs.pages || [];
 const findPage = (pid) => pages().find((p) => p.id === pid);
 const clonePages = () => JSON.parse(JSON.stringify(pages()));
 
-function savePages(list, extra = {}) { return savePrefs({ pages: list, ...extra }); }
+function savePages(list, extra = {}) {
+  const pruned = pruneWidgets(list);
+  return savePrefs({ pages: list, ...(pruned ? { widgets: pruned } : {}), ...extra });
+}
 
 function editPage(pid, fn) {
   const list = clonePages();
@@ -56,7 +59,7 @@ function viewPage(pid) {
       <button class="add-big" data-sec-add="rooms">${icon('home')}<span>Ny sektion med rum</span></button>
     </div>`;
   } else if (!p.sections.some((s) => s.items.length)) {
-    html += `<p class="empty big">Sidan är tom.<br>Tryck på ${icon('pencil')} uppe till höger för att lägga till enheter.</p>`;
+    html += `<p class="empty big">Sidan är tom.<br>Tryck på ${icon('pencil')} uppe till höger för att lägga till enheter och widgets.</p>`;
   }
   return { title: p.title, html };
 }
@@ -81,12 +84,14 @@ function sectionHTML(p, sec, i) {
       ${S.edit ? `<button class="add-tile room-add" data-pick-open="${esc(sec.id)}">${icon('plus')}<span>Lägg till rum</span></button>` : ''}</div>`;
   } else {
     const tiles = sec.items.map((it) => {
+      if (isWidgetItem(it.id)) return widgetHTML(it.id.slice(2), { size: it.size, sec: sec.id });
       if (S.model.entities[it.id]) return tileHTML(it.id, { size: it.size, sec: sec.id });
       return S.edit ? `<div class="tile missing size-${it.size}" data-eid="${esc(it.id)}" data-sec="${esc(sec.id)}" data-size="${it.size}">
         <div class="tile-text"><div class="tile-name">Saknas</div><div class="tile-state">${esc(it.id)}</div></div>
         <div class="tile-edit"><button data-tile-remove title="Ta bort">${icon('close')}</button></div></div>` : '';
     }).join('');
-    const add = S.edit ? `<button class="add-tile" data-pick-open="${esc(sec.id)}">${icon('plus')}<span>Lägg till enheter</span></button>` : '';
+    const add = S.edit ? `<div class="add-tiles"><button class="add-tile" data-pick-open="${esc(sec.id)}">${icon('plus')}<span>Lägg till enheter</span></button>
+      <button class="add-tile" data-wgallery="${esc(sec.id)}">${icon('widget')}<span>Lägg till widget</span></button></div>` : '';
     body = `<div class="grid page-grid" data-sec="${esc(sec.id)}">${tiles}${add}</div>`;
   }
   if (!S.edit && !sec.items.length) return '';
@@ -294,7 +299,8 @@ function pageClick(t) {
   if (tile && t.closest('[data-size-cycle]')) {
     editPage(pid, (p) => {
       const it = p.sections.find((x) => x.id === tile.dataset.sec).items.find((x) => x.id === tile.dataset.eid);
-      it.size = SIZE_ORDER[(SIZE_ORDER.indexOf(it.size) + 1) % SIZE_ORDER.length];
+      const order = isWidgetItem(it.id) ? WIDGET_SIZES : SIZE_ORDER;
+      it.size = order[(order.indexOf(it.size) + 1) % order.length];
     });
     return true;
   }
@@ -328,7 +334,7 @@ function setupPageDrag() {
   view.addEventListener('pointerdown', (ev) => {
     if (!S.edit || ev.button > 0) return;
     const tile = ev.target.closest('.page-grid .tile[data-sec]');
-    if (!tile || ev.target.closest('button')) return;
+    if (!tile || ev.target.closest('.tile-edit, a, input, select')) return;
     const r = tile.getBoundingClientRect();
     d = { tile, x0: ev.clientX, y0: ev.clientY, gx: ev.clientX - r.left, gy: ev.clientY - r.top, on: false, pid: ev.pointerId };
   });
@@ -350,7 +356,7 @@ function setupPageDrag() {
       const after = ev.clientX > r.left + r.width / 2;
       target.parentNode.insertBefore(d.tile, after ? target.nextSibling : target);
     } else if (grid && !target && grid !== d.tile.parentNode) {
-      grid.insertBefore(d.tile, grid.querySelector('.add-tile'));
+      grid.insertBefore(d.tile, grid.querySelector('.add-tiles'));
     }
     d.tile.style.transform = '';
     const r = d.tile.getBoundingClientRect();

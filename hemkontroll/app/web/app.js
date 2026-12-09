@@ -33,8 +33,9 @@ async function call(domain, service, data) {
 async function savePrefs(changes) {
   Object.assign(S.prefs, changes);
   S.hidden = new Set(S.prefs.hidden);
+  computeWidgetRefs();
   render();
-  try { const r = await api('api/prefs', changes); S.prefs = r.prefs; S.hidden = new Set(S.prefs.hidden); }
+  try { const r = await api('api/prefs', changes); S.prefs = r.prefs; S.hidden = new Set(S.prefs.hidden); computeWidgetRefs(); }
   catch (e) { toast('Kunde inte spara: ' + e.message, true); }
 }
 
@@ -58,6 +59,7 @@ function applySnapshot(m) {
   S.model = { floors: m.floors, areas: m.areas, entities: m.entities, categories: m.categories, weather: m.weather };
   S.states = m.states; S.prefs = m.prefs; S.connected = m.connected; S.version = m.version;
   S.hidden = new Set(S.prefs.hidden || []);
+  computeWidgetRefs();
   if (!S.started) {
     S.started = true;
     const sp = S.prefs.start_page;
@@ -71,12 +73,13 @@ function applySnapshot(m) {
 }
 
 function applyState(id, state) {
-  if (!S.model || !(id in S.model.entities || S.model.weather.includes(id))) return;
+  if (!S.model || !(id in S.model.entities || S.model.weather.includes(id) || S.wrefs?.has(id))) return;
   if (state) S.states[id] = state; else delete S.states[id];
   $$(`[data-eid="${CSS.escape(id)}"]`).forEach((el) => {
     if (el.classList.contains('tile') && !el.classList.contains('dragging')) el.outerHTML = tileHTML(id, tileOpts(el));
   });
   scheduleLive();
+  widgetsOnState(id);
   if (S.sheet === id && !S.dragging) updateSheet();
 }
 
@@ -472,7 +475,7 @@ LIVE.hero = () => {
   const now = new Date();
   const date = now.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
   let weather = '';
-  const wid = S.model.weather[0];
+  const wid = modOn('weather') && S.model.weather[0];
   if (wid && S.states[wid]) {
     const w = S.states[wid], a = w.a;
     weather = `<div class="weather">
@@ -626,7 +629,7 @@ function viewSearch() {
 function viewSettings() {
   const p = S.prefs;
   const hidden = p.hidden.filter((id) => S.model.entities[id]);
-  const html = `${settingsPagesHTML()}
+  const html = `${settingsModulesHTML()}${settingsPagesHTML()}
   <section class="card settings">
     <h2>Utseende</h2>
     <label class="field"><span>Namn på hemmet</span><input id="setTitle" maxlength="40" value="${esc(p.title)}"></label>
@@ -781,7 +784,9 @@ function sheetBody(id) {
     case 'select': case 'input_select':
       return `<div class="chips center">${(a.options || []).map((o) => `<button class="chip ${o === s ? 'act' : ''}" data-svc="${d}.select_option" data-args="${esc(JSON.stringify({ option: o }))}">${esc(o)}</button>`).join('')}</div>`;
     case 'camera':
-      return `<img class="cam-big" alt="" src="${BASE}api/camera/${encodeURIComponent(id)}?t=${Date.now()}">`;
+      return modOn('camera')
+        ? `<img class="cam-big wcam" alt="" data-cam="${esc(id)}" data-stream="1" src="${BASE}api/camera_stream/${encodeURIComponent(id)}">`
+        : `<img class="cam-big" alt="" src="${BASE}api/camera/${encodeURIComponent(id)}?t=${Date.now()}">`;
     case 'sensor': case 'binary_sensor':
       return `<div class="big-value">${icon(iconFor(id))}<span>${esc(stateText(id))}</span></div>
         <p class="hint center">Senast ändrad ${esc(fmtRel(st(id).lc))}</p>
@@ -969,7 +974,7 @@ function setupTileDrag() {
   let g = null;
   view.addEventListener('pointerdown', (ev) => {
     const tile = ev.target.closest('.tile');
-    if (!tile || ev.target.closest('button') || S.edit || ev.button > 0) return;
+    if (!tile || tile.classList.contains('widget') || ev.target.closest('button') || S.edit || ev.button > 0) return;
     const id = tile.dataset.eid;
     g = { tile, id, x: ev.clientX, y: ev.clientY, drag: false, long: false, start: barValue(id), pid: ev.pointerId };
     g.timer = setTimeout(() => { if (g && !g.drag) { g.long = true; openSheet(id); } }, 550);
@@ -1050,7 +1055,7 @@ function setupClicks() {
     const inSheet = t.closest('#sheet');
     const tile = t.closest('.tile');
     let b;
-    if (pageClick(t)) return;
+    if (widgetClick(t) || pageClick(t)) return;
     if ((b = t.closest('[data-close]')) || t.id === 'sheetWrap') { closeSheet(); return; }
     if ((b = t.closest('[data-fav-toggle]'))) { toggleFav(inSheet ? S.sheet : tile.dataset.eid); return; }
     if ((b = t.closest('[data-hide-toggle]'))) { toggleHidden(inSheet ? S.sheet : tile.dataset.eid); return; }
@@ -1115,7 +1120,7 @@ function setupClicks() {
   });
 
   $('#search').addEventListener('input', (ev) => { S.query = ev.target.value.trim(); render(); });
-  $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; render(); toast(S.edit ? (route().view === 'page' ? 'Redigera sidan: dra rutor för att flytta, ändra storlek, lägg till enheter' : 'Redigeringsläge: välj favoriter med stjärnan och dölj med ögat') : 'Ändringarna är sparade'); });
+  $('#editBtn').addEventListener('click', () => { S.edit = !S.edit; render(); toast(S.edit ? (route().view === 'page' ? 'Redigera sidan: dra rutor för att flytta, ändra storlek, lägg till enheter och widgets' : 'Redigeringsläge: välj favoriter med stjärnan och dölj med ögat') : 'Ändringarna är sparade'); });
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
   document.addEventListener('change', (ev) => {
@@ -1129,12 +1134,13 @@ function tick() {
   if (!S.model) return;
   $('#brandTitle').textContent = S.prefs.title || 'Hemmet';
   scheduleLive();
+  widgetsTick();
   // uppdatera kamerabilder
   $$('img.cam').forEach((img) => { img.src = img.src.replace(/t=\d+/, 't=' + Math.floor(Date.now() / 10000)); });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  setupClicks(); setupSliders(); setupTileDrag(); setupPages();
+  setupClicks(); setupSliders(); setupTileDrag(); setupPages(); setupWidgets();
   connect();
   setInterval(tick, 15000);
   const firstTick = setInterval(() => { if (S.model) { tick(); clearInterval(firstTick); } }, 200);

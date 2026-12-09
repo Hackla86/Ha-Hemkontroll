@@ -79,6 +79,13 @@ const ICONS = {
   stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
   dining: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 6h3v12"/>',
   car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3zM5 11h14"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/>',
+  tank: '<rect x="6" y="2.5" width="12" height="19" rx="5"/><path d="M6 9h12M6 15h12"/>',
+  flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.7-8.3.4 1.9 1.4 3 2.5 3.6.2-2.8 1.4-5.3 3.6-7.1-.1 3.3 3.2 6 3.2 10.4 0 4.2-2.7 7.6-6.5 7.6z"/><path d="M12 21c-1.6 0-2.8-1.2-2.8-2.9 0-1.9 1.8-2.8 2.8-4.6 1 1.8 2.8 2.7 2.8 4.6 0 1.7-1.2 2.9-2.8 2.9z"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chart: '<path d="M3 20h18"/><path d="M4 16l5-6 4 3 7-8"/>',
+  widget: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
+  link: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
 
 function icon(name, cls = '') {

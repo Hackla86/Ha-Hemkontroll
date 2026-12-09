@@ -8,6 +8,11 @@
 - **Egna sidor**: tryck **+ Ny sida** i menyn. I redigeringsläget (pennan) ger du sidan namn och ikon, skapar sektioner,
   trycker **Lägg till enheter**, drar rutor dit du vill ha dem och trycker på storleksknappen (Normal/Bred/Stor/Liten).
   Tryck på bocken när du är klar. Du kan också lägga till en enhet på en sida från enhetens fönster under *Anpassa*.
+- **Widgets**: på en egen sida, tryck på pennan och **Lägg till widget**. Välj till exempel ackumulatortank, panna, väder,
+  kamera, energiflöde eller en egen grupp, välj givare och tryck **Lägg till**. Tryck på en widget i redigeringsläget
+  för att ändra den. Länken i energiwidgeten går till Energistyrning. Fungerar den inte, öppna Energistyrning i HA och
+  kopiera adressen (delen som börjar med `/hassio/ingress/`) till widgetens länkfält.
+- **Mina system** (under Inställningar): stäng av system du inte har, så visas inte deras widgets.
 - **Inställningar** (nere i menyn): hemmets namn, färgtema, ordning på rummen, dolda enheter.
 - Tryck `/` för att söka.
 

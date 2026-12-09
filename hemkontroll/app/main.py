@@ -11,9 +11,9 @@ from aiohttp import WSMsgType, web
 
 from .ha_link import BaseLink, HAError, HALink
 from .model import build_model, service_allowed
-from .prefs import PrefsStore
+from .prefs import PrefsStore, widget_refs
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 IMAGE_PATH_RE = re.compile(r"^/api/(media_player_proxy|image_proxy|camera_proxy)/[a-z_]+\.[a-z0-9_]+(\?[\w=&%.\-]*)?$")
@@ -26,7 +26,7 @@ async def only_ingress(request: web.Request, handler):
     if request.app["restrict"] and request.remote not in INGRESS_IPS:
         raise web.HTTPForbidden(text="Endast åtkomst via Home Assistant")
     resp = await handler(request)
-    if request.path.startswith("/api/") and not request.path.startswith("/api/image"):
+    if request.path.startswith("/api/") and not request.path.startswith("/api/image") and not resp.prepared:
         resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -39,7 +39,7 @@ def snapshot(app: web.Application) -> dict:
     link: BaseLink = app["link"]
     prefs = app["prefs"].values
     model = build_model(link.areas, link.floors, link.devices, link.entity_reg, link.states, prefs)
-    wanted = set(model["entities"]) | set(model["weather"])
+    wanted = set(model["entities"]) | set(model["weather"]) | widget_refs(prefs)
     return {
         "type": "snapshot",
         "connected": link.connected,
@@ -128,6 +128,49 @@ async def get_camera(request):
     return web.Response(body=data, content_type=ctype, headers={"Cache-Control": "no-store"})
 
 
+FORECAST_TTL = 900
+
+
+async def get_forecast(request):
+    eid = request.match_info["entity_id"]
+    kind = request.query.get("type", "daily")
+    if not eid.startswith("weather.") or eid not in _link(request).states or kind not in ("daily", "hourly", "twice_daily"):
+        raise web.HTTPNotFound(text="Okänd väderentitet")
+    cache = request.app["forecasts"]
+    hit = cache.get((eid, kind))
+    now = asyncio.get_running_loop().time()
+    if hit and now - hit[0] < FORECAST_TTL:
+        return web.json_response({"forecast": hit[1]})
+    try:
+        fc = await _link(request).forecast(eid, kind)
+    except HAError as e:
+        return web.json_response({"error": f"Kunde inte hämta prognosen: {e}"}, status=502)
+    cache[(eid, kind)] = (now, fc)
+    return web.json_response({"forecast": fc})
+
+
+async def get_camera_stream(request):
+    """Skickar vidare kamerans MJPEG-ström från Home Assistant."""
+    eid = request.match_info["entity_id"]
+    if not eid.startswith("camera.") or eid not in _link(request).states:
+        raise web.HTTPNotFound()
+    try:
+        upstream = await _link(request).open_stream(f"/api/camera_proxy_stream/{eid}")
+    except HAError as e:
+        raise web.HTTPBadGateway(text=str(e))
+    try:
+        resp = web.StreamResponse(headers={"Content-Type": upstream.headers.get("Content-Type", "multipart/x-mixed-replace"),
+                                           "Cache-Control": "no-store"})
+        await resp.prepare(request)
+        async for chunk in upstream.content.iter_any():
+            await resp.write(chunk)
+        return resp
+    except (ConnectionResetError, ConnectionError):
+        return resp
+    finally:
+        upstream.release()
+
+
 async def get_image(request):
     path = request.query.get("path", "")
     if not IMAGE_PATH_RE.match(path):
@@ -204,6 +247,7 @@ def create_app(link: BaseLink | None = None, data_dir: str | None = None, restri
     app["link"] = link
     app["prefs"] = PrefsStore(data_dir or os.environ.get("DATA_DIR", "/data"))
     app["clients"] = set()
+    app["forecasts"] = {}
     app["restrict"] = bool(os.environ.get("SUPERVISOR_TOKEN")) if restrict is None else restrict
     app.router.add_get("/", index)
     app.router.add_get("/api/snapshot", get_snapshot)
@@ -213,6 +257,8 @@ def create_app(link: BaseLink | None = None, data_dir: str | None = None, restri
     app.router.add_get("/api/history/{entity_id}", get_history)
     app.router.add_get("/api/camera/{entity_id}", get_camera)
     app.router.add_get("/api/image", get_image)
+    app.router.add_get("/api/forecast/{entity_id}", get_forecast)
+    app.router.add_get("/api/camera_stream/{entity_id}", get_camera_stream)
     app.router.add_static("/static/", WEB_DIR)
     app.on_startup.append(_startup)
     app.on_cleanup.append(_cleanup)

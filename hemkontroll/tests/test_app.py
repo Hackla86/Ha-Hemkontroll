@@ -123,3 +123,42 @@ async def test_custom_pages(client):
     for bad in ({"pages": [{"id": "../x"}]}, {"pages": [page, page]}, {"start_page": "a b"}, {"show_rooms": "ja"}):
         r = await client.post("/api/prefs", json=bad)
         assert r.status == 400, bad
+
+
+async def test_widgets_and_modules(client):
+    widgets = {
+        "tank1": {"type": "tank", "title": " Ackumulator ", "top": "sensor.ackumulator_topp", "bottom": "sensor.ackumulator_botten",
+                  "min": 25, "max": 85.5, "volume": None, "bad key": 1, "nested": {"x": 1}, "nan": float("inf")},
+        "grp": {"type": "group", "title": "Kväll", "entities": ["light.kok_tak", 5, "", "light.kok_bank"], "icon": "moon"},
+    }
+    page = {"id": "p1", "title": "Pannrum", "sections": [{"id": "s1", "items": [{"id": "w:tank1", "size": "tall"},
+                                                                               {"id": "w:grp", "size": "full"}]}]}
+    r = await client.post("/api/prefs", json={"widgets": widgets, "pages": [page], "modules": {"boiler": False}})
+    assert r.status == 200
+    prefs = (await r.json())["prefs"]
+    tank = prefs["widgets"]["tank1"]
+    assert tank["title"] == "Ackumulator" and tank["max"] == 85.5 and tank["volume"] is None
+    assert "bad key" not in tank and "nested" not in tank and "nan" not in tank
+    assert prefs["widgets"]["grp"]["entities"] == ["light.kok_tak", "light.kok_bank"]
+    assert [i["size"] for i in prefs["pages"][0]["sections"][0]["items"]] == ["tall", "full"]
+    assert prefs["modules"] == {"boiler": False}
+    snap = await (await client.get("/api/snapshot")).json()
+    assert "sensor.ackumulator_topp" in snap["states"]
+    for bad in ({"widgets": {"x": {"type": "virus"}}}, {"widgets": {"../x": {"type": "tank"}}},
+                {"modules": {"rymdskepp": True}}, {"modules": {"tank": "ja"}}):
+        r = await client.post("/api/prefs", json=bad)
+        assert r.status == 400, bad
+
+
+async def test_forecast_and_camera_stream(client):
+    r = await client.get("/api/forecast/weather.hemma?type=hourly")
+    fc = (await r.json())["forecast"]
+    assert len(fc) == 24 and "templow" not in fc[0]
+    r = await client.get("/api/forecast/weather.hemma")
+    fc = (await r.json())["forecast"]
+    assert len(fc) == 7 and "templow" in fc[0]
+    assert (await client.get("/api/forecast/light.kok_tak")).status == 404
+    assert (await client.get("/api/forecast/weather.hemma?type=minutely")).status == 404
+    # demoläget har ingen ström: webbläsaren faller då tillbaka på stillbilder
+    assert (await client.get("/api/camera_stream/camera.entre")).status == 502
+    assert (await client.get("/api/camera_stream/light.kok_tak")).status == 404

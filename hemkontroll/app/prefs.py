@@ -20,11 +20,16 @@ DEFAULTS: dict = {
     "start_page": "",   # "" = översikten, annars id på en egen sida
     "show_rooms": True,       # visa rumslistan i menyn
     "show_categories": True,  # visa kategorilistan i menyn
+    "widgets": {},      # wid -> {type, title, ...inställningar}; refereras från sidor som "w:<wid>"
+    "modules": {},      # system som användaren har: modul -> bool (saknas = på)
 }
+MODULES = ("tank", "boiler", "weather", "camera", "energy", "groups")
+WIDGET_TYPES = {"tank", "boiler", "weather", "camera", "energy", "group", "gauge", "graph", "clock"}
+CFG_KEY_RE = re.compile(r"^[a-z_]{1,20}$")
 ACCENTS = {"amber", "blue", "green", "pink", "violet", "teal"}
 ID_RE = re.compile(r"^[a-z0-9_-]{1,40}$")
 ICON_RE = re.compile(r"^[a-z]{1,20}$")
-SIZES = {"small", "normal", "wide", "big"}
+SIZES = {"small", "normal", "wide", "big", "tall", "full"}
 SECTION_KINDS = {"entities", "rooms"}
 
 
@@ -63,6 +68,47 @@ def _pages(value) -> list[dict]:
         icon = p.get("icon") if isinstance(p.get("icon"), str) and ICON_RE.match(p["icon"]) else "grid"
         pages.append({"id": p["id"], "title": _title(p.get("title"), "Namnlös sida"), "icon": icon, "sections": sections})
     return pages
+
+
+def _widgets(value) -> dict:
+    """Validerar widgetinställningar generellt: enkla värden och listor med strängar."""
+    if not isinstance(value, dict):
+        raise ValueError("ska vara ett objekt")
+    out: dict[str, dict] = {}
+    for wid, w in list(value.items())[:200]:
+        if not isinstance(wid, str) or not ID_RE.match(wid) or not isinstance(w, dict):
+            raise ValueError("ogiltig widget")
+        if w.get("type") not in WIDGET_TYPES:
+            raise ValueError("okänd widgettyp")
+        clean: dict = {"type": w["type"], "title": w["title"].strip()[:40] if isinstance(w.get("title"), str) else ""}
+        for k, v in w.items():
+            if k in ("type", "title") or not isinstance(k, str) or not CFG_KEY_RE.match(k):
+                continue
+            if isinstance(v, bool) or v is None:
+                clean[k] = v
+            elif isinstance(v, (int, float)):
+                if v != v or abs(v) > 1e9:  # NaN eller orimligt
+                    continue
+                clean[k] = v
+            elif isinstance(v, str):
+                clean[k] = v[:255]
+            elif isinstance(v, list):
+                clean[k] = [x[:255] for x in v if isinstance(x, str) and x][:60]
+        out[wid] = clean
+    return out
+
+
+def widget_refs(prefs: dict) -> set[str]:
+    """Alla entity_id som widgetarna använder (så att deras tillstånd skickas till webbläsaren)."""
+    refs: set[str] = set()
+    for w in (prefs.get("widgets") or {}).values():
+        for k, v in w.items():
+            if k in ("type", "title", "link"):
+                continue
+            for x in v if isinstance(v, list) else [v]:
+                if isinstance(x, str) and "." in x and " " not in x:
+                    refs.add(x)
+    return refs
 
 
 def _str_list(value, limit=2000) -> list[str]:
@@ -115,6 +161,13 @@ class PrefsStore:
                     if not isinstance(value, bool):
                         raise ValueError("ska vara sant eller falskt")
                     new[key] = value
+                elif key == "widgets":
+                    new[key] = _widgets(value)
+                elif key == "modules":
+                    if not isinstance(value, dict) or any(k not in MODULES or not isinstance(v, bool)
+                                                          for k, v in value.items()):
+                        raise ValueError("ogiltiga moduler")
+                    new[key] = dict(value)
                 elif key == "title":
                     if not isinstance(value, str) or not value.strip():
                         raise ValueError("får inte vara tomt")

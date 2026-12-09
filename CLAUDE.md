@@ -10,7 +10,8 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
 - `main.py` skickar `snapshot` + `state`-meddelanden till webbläsaren via `/api/ws`; anrop går via `POST /api/call`
   och kontrolleras mot `ALLOWED_SERVICES` i `model.py` (tjänst + entity_id måste höra till domänen).
 - Frontend: `app/web/app.js` (vyer via hash-routing `#/rum/<id>`, `#/kategori/<id>`, `#/favoriter`, `#/installningar`),
-  `pages.js` (egna sidor: sektioner, väljare, dra och släpp), `icons.js` (egna SVG-ikoner), `style.css`. Delar som ändras live har `data-live` och renderas om vid tillståndsändring;
+  `pages.js` (egna sidor: sektioner, väljare, dra och släpp), `widgets.js` (widgets: `WTYPES` beskriver fälten,
+  `WRENDER` ritar; sparas i `prefs.widgets[wid]`, ligger på sidor som `{id: "w:<wid>"}`; `prefs.modules` = Mina system), `icons.js` (egna SVG-ikoner), `style.css`. Delar som ändras live har `data-live` och renderas om vid tillståndsändring;
   rutor uppdateras via `data-eid`.
 
 ## Arbetssätt
@@ -23,5 +24,8 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
 - 2026-12-08: 0.1.0 byggd; 0.1.1 rättade ett osynligt lager (`.sheet-wrap` hade display:grid som slog ut `hidden`) som
   blockerade alla klick i riktig HA – testa därför alltid med riktiga musklick via CDP (Input.dispatchMouseEvent), inte el.click().
 - 0.2.0: egna sidor (`prefs.pages`, `app/web/pages.js`) efter att användaren ville kunna bygga sin egen panel med egna kategorier.
-- Idéer: väderprognos (weather.get_forecasts), egna kategorier/grupper, ljust tema, larmpanel med kod, energivy som
-  länkar till Energistyrning, kamera-livestream.
+- 0.3.0 (2026-12-09): widgets (tank, panna, väder, kamera, energi, grupp, mätare, graf, klocka) och "Mina system".
+  Användaren har ackumulatortank och en panna från Värmebaronen och vill ha appen så modulär som möjligt.
+  Energilänkens standard `/hassio/ingress/05a20c5d_energistyrning` = sha1(repo-URL)[:8] – overifierad i användarens HA.
+  Kameraström (`/api/camera_stream`) och prognos (`/api/forecast`) är bara testade i demoläget.
+- Idéer: ljust tema, larmpanel med kod, widgets på översikten, fler widgettyper (värmepump, elbil, larm).

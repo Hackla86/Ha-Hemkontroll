@@ -15,8 +15,13 @@ AREAS = [
     ("vardagsrum", "Vardagsrum", "bv", "mdi:sofa"), ("kontor", "Kontor", "bv", "mdi:desk"),
     ("sovrum", "Sovrum", "ov", "mdi:bed"), ("barnrum", "Barnrum", "ov", "mdi:teddy-bear"),
     ("badrum", "Badrum", "ov", "mdi:shower"), ("garage", "Garage", "ute", "mdi:garage"),
-    ("tradgard", "Trädgård", "ute", "mdi:flower"),
+    ("tradgard", "Trädgård", "ute", "mdi:flower"), ("pannrum", "Pannrum", "bv", "mdi:fire"),
 ]
+
+
+def _temp(name):
+    return {"friendly_name": name, "unit_of_measurement": "°C", "device_class": "temperature",
+            "state_class": "measurement"}
 
 COLOR_MODES_FULL = ["color_temp", "hs"]
 
@@ -106,6 +111,29 @@ ENTITIES = [
                                      "state_class": "measurement"}),
     ("weather.hemma", None, "cloudy", {"friendly_name": "Hemma", "temperature": -3.2, "temperature_unit": "°C",
                                        "humidity": 86, "wind_speed": 4.1, "wind_speed_unit": "m/s"}),
+    # Pannrum: ackumulatortank och pelletspanna
+    ("sensor.ackumulator_topp", "pannrum", "78.4", _temp("Ackumulatortank Topp")),
+    ("sensor.ackumulator_mitt", "pannrum", "63.1", _temp("Ackumulatortank Mitt")),
+    ("sensor.ackumulator_botten", "pannrum", "41.7", _temp("Ackumulatortank Botten")),
+    ("switch.elpatron", "pannrum", "off", {"friendly_name": "Elpatron"}),
+    ("sensor.panna_temperatur", "pannrum", "81.6", _temp("Panna Temperatur")),
+    ("sensor.panna_rokgas", "pannrum", "164", _temp("Panna Rökgas")),
+    ("sensor.panna_framledning", "pannrum", "67.9", _temp("Panna Framledning")),
+    ("sensor.panna_retur", "pannrum", "52.3", _temp("Panna Retur")),
+    ("binary_sensor.panna_drift", "pannrum", "on", {"friendly_name": "Panna Drift", "device_class": "running"}),
+    ("sensor.pellets_niva", "pannrum", "64", {"friendly_name": "Pelletsförråd", "unit_of_measurement": "%",
+                                             "state_class": "measurement"}),
+    # Energi
+    ("sensor.solceller_effekt", None, "3.62", {"friendly_name": "Solceller effekt", "unit_of_measurement": "kW",
+                                               "device_class": "power", "state_class": "measurement"}),
+    ("sensor.batteri_laddning", None, "72", {"friendly_name": "Batteri laddning", "unit_of_measurement": "%",
+                                             "device_class": "battery", "state_class": "measurement"}),
+    ("sensor.batteri_effekt", None, "1.20", {"friendly_name": "Batteri effekt", "unit_of_measurement": "kW",
+                                             "device_class": "power", "state_class": "measurement"}),
+    ("sensor.elnat_effekt", None, "-0.42", {"friendly_name": "Elnät effekt", "unit_of_measurement": "kW",
+                                            "device_class": "power", "state_class": "measurement"}),
+    ("sensor.energistyrning_lage", None, "charge", {"friendly_name": "Energistyrning läge", "label": "Laddar batteriet",
+                                                    "reason": "Billig timme – laddar inför kvällens topp"}),
     # Ska filtreras bort (diagnostik)
     ("sensor.kok_lampa_signal", "kok", "-61", {"friendly_name": "Kök Taklampa Signal",
                                                "unit_of_measurement": "dBm"}),
@@ -165,6 +193,10 @@ class DemoLink(BaseLink):
     async def _simulate(self) -> None:
         while True:
             await asyncio.sleep(self._tick)
+            for eid, amp in (("sensor.ackumulator_topp", 0.4), ("sensor.ackumulator_botten", 0.5),
+                             ("sensor.panna_temperatur", 0.8), ("sensor.panna_rokgas", 4), ("sensor.solceller_effekt", 0.15)):
+                v = float(self.states[eid]["state"]) + random.uniform(-amp, amp)
+                self._set(eid, f"{max(0, v):.1f}" if "effekt" not in eid else f"{max(0, v):.2f}")
             for eid in ("sensor.husets_effekt", "sensor.kontor_co2", "sensor.vardagsrum_temperatur"):
                 st = self.states[eid]
                 v = float(st["state"])
@@ -287,6 +319,23 @@ class DemoLink(BaseLink):
             pts.append({"t": t, "s": f"{v:.2f}"})
         pts.append({"t": now, "s": st["state"]})
         return pts
+
+    async def forecast(self, entity_id: str, kind: str) -> list[dict]:
+        from datetime import timedelta
+
+        conds = ["cloudy", "partlycloudy", "sunny", "snowy", "rainy", "partlycloudy", "cloudy", "sunny"]
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        out = []
+        for i in range(24 if kind == "hourly" else 7):
+            t = now + (timedelta(hours=i + 1) if kind == "hourly" else timedelta(days=i))
+            base = -3 + 4 * math.sin(i / 3)
+            item = {"datetime": t.isoformat(), "condition": conds[i % len(conds)] if kind != "hourly" else conds[(i // 5) % 8],
+                    "temperature": round(base + (2.5 if kind != "hourly" else math.sin(i / 4) * 2), 1),
+                    "precipitation": round(max(0, math.sin(i * 1.7)) * 2.4, 1), "wind_speed": round(3 + math.cos(i) * 2, 1)}
+            if kind != "hourly":
+                item["templow"] = round(base - 4 - abs(math.cos(i)) * 2, 1)
+            out.append(item)
+        return out
 
     async def fetch_image(self, path: str) -> tuple[bytes, str]:
         svg = CAMERA_SVG.replace("{time}", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

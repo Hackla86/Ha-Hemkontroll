@@ -74,6 +74,13 @@ class BaseLink:
     async def fetch_image(self, path: str) -> tuple[bytes, str]:  # pragma: no cover
         raise HAError("Bilder stöds inte")
 
+    async def forecast(self, entity_id: str, kind: str) -> list[dict]:  # pragma: no cover
+        raise HAError("Prognos stöds inte")
+
+    async def open_stream(self, path: str):  # pragma: no cover
+        """Öppnar en strömmande HTTP-förfrågan (t.ex. MJPEG). Anroparen måste anropa release()."""
+        raise HAError("Direktbild stöds inte")
+
 
 class HALink(BaseLink):
     def __init__(self):
@@ -256,3 +263,23 @@ class HALink(BaseLink):
                 return await resp.read(), resp.content_type or "image/jpeg"
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
             raise HAError(str(err)) from err
+
+    async def forecast(self, entity_id: str, kind: str) -> list[dict]:
+        res = await self._command({
+            "type": "call_service", "domain": "weather", "service": "get_forecasts",
+            "service_data": {"type": kind}, "target": {"entity_id": entity_id}, "return_response": True,
+        }, timeout=30) or {}
+        data = (res.get("response") or {}).get(entity_id) or {}
+        return data.get("forecast") or []
+
+    async def open_stream(self, path: str):
+        assert self._session is not None
+        try:
+            resp = await self._session.get(self.http_base + path,
+                                           timeout=aiohttp.ClientTimeout(total=None, sock_connect=10, sock_read=30))
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise HAError(str(err)) from err
+        if resp.status >= 400:
+            resp.release()
+            raise HAError(f"HTTP {resp.status}")
+        return resp
