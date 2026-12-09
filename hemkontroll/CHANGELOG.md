@@ -1,5 +1,8 @@
 # Ändringslogg
 
+## 0.4.1
+- Pannrumsvyn visar skillnaden mellan framledning och retur till huset (ΔT) när båda givarna är valda.
+
 ## 0.4.0
 - **Elpris-widget**: staplar för idag och imorgon där billiga timmar är gröna och dyra röda, nuvarande timme markerad,
   lägsta/högsta pris, snitt och den billigaste perioden framåt (1–6 h). Läser Nordpool (HACS och den officiella

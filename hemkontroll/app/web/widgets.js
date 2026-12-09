@@ -605,7 +605,9 @@ const WRENDER = {
       <!-- hus -->
       <g class="hr-house"><path d="M318 82l26-22 26 22v74h-52z" fill="rgba(var(--ov),.07)" stroke="rgba(var(--ov),.25)" stroke-width="1.5"/>
         <path d="M330 104h28M330 116h28M330 128h28" stroke="${supC}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
-        <text x="344" y="176" text-anchor="middle" class="hr-lbl">Huset</text></g>
+        <text x="344" y="176" text-anchor="middle" class="hr-lbl">Huset</text>
+        ${sup != null && ret != null ? `<g class="hr-dt" data-open-sheet="${esc(w.ret)}"><rect x="314" y="184" width="60" height="22" rx="11"/>
+          <text x="344" y="199" text-anchor="middle">ΔT ${fmtNum(sup - ret, 1)}°</text><title>Skillnad mellan framledning och retur</title></g>` : ''}</g>
       ${tl(128, 32, bt ?? top, 'middle', w.boiler_temp)}${tl(110, 170, bottom)}
       ${tl(300, 32, sup, 'middle', w.supply)}${tl(272, 206, ret, 'middle', w.ret)}
       ${w.charge_pump ? pump(147, 190, cp, w.charge_pump, 'Laddpump') : ''}
