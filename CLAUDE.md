@@ -33,4 +33,9 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
   använd `rgba(var(--ov), …)` och färgvariablerna i CSS, inga hårdkodade vita/mörka färger).
   Snapshot har `extra` = entiteter som widgets/påminnelser behöver (även dolda batterinivåer).
   Testa alltid mot en nystartad demoserver – kolla att `version` i /api/snapshot stämmer (en gammal server låg kvar på 8098).
+- 0.4.1: ΔT mellan framledning och retur till huset i pannrumsvyn. 0.4.2: brickan Eldar/Släckt i pannrumsvyn.
+  Allt till och med 0.4.2 är pushat (2026-12-09). Push fungerar nu utan att fråga efter token (sparade inloggningsuppgifter).
+- Användarens plan: läsa av brännaren med en Shellys SW-ingång (läge Switch, relä Detached) och välja den som
+  "Pannan eldar" i pannrumsvyn och "Drift / eldar" i panna-widgeten. Inte installerad än. Om ingången inte syns i
+  listan kan den vara en diagnostikentitet eller en event-entitet (Button-läge) som filtreras bort av modellen.
 - Idéer: elbil-widget (Polestar + go-e), effekttariff-mätare, larmpanel med kod, väggläge för surfplatta.
