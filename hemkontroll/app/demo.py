@@ -108,7 +108,10 @@ ENTITIES = [
     ("sensor.husets_effekt", None, "2.84", {"friendly_name": "Husets effekt", "unit_of_measurement": "kW",
                                             "device_class": "power", "state_class": "measurement"}),
     ("sensor.elpris", None, "1.42", {"friendly_name": "Elpris just nu", "unit_of_measurement": "kr/kWh",
-                                     "state_class": "measurement"}),
+                                     "state_class": "measurement",
+                                     "today": [round(0.55 + 0.45 * math.sin((h - 3) / 24 * 6.28) ** 2 + (0.9 if h in (7, 8, 17, 18, 19) else 0), 2) for h in range(24)],
+                                     "tomorrow": [round(0.4 + 0.35 * math.cos(h / 24 * 6.28) ** 2 + (0.7 if h in (8, 18) else 0), 2) for h in range(24)],
+                                     "tomorrow_valid": True}),
     ("weather.hemma", None, "cloudy", {"friendly_name": "Hemma", "temperature": -3.2, "temperature_unit": "°C",
                                        "humidity": 86, "wind_speed": 4.1, "wind_speed_unit": "m/s"}),
     # Pannrum: ackumulatortank och pelletspanna
@@ -121,6 +124,12 @@ ENTITIES = [
     ("sensor.panna_framledning", "pannrum", "67.9", _temp("Panna Framledning")),
     ("sensor.panna_retur", "pannrum", "52.3", _temp("Panna Retur")),
     ("binary_sensor.panna_drift", "pannrum", "on", {"friendly_name": "Panna Drift", "device_class": "running"}),
+    ("switch.laddpump", "pannrum", "on", {"friendly_name": "Laddpump"}),
+    ("switch.radiatorpump", "pannrum", "on", {"friendly_name": "Radiatorpump"}),
+    ("sensor.radiator_framledning", "pannrum", "46.2", _temp("Radiator Framledning")),
+    ("sensor.radiator_retur", "pannrum", "36.8", _temp("Radiator Retur")),
+    ("sensor.termometer_hall_batteri", "hall", "11", {"friendly_name": "Termometer hall batteri", "unit_of_measurement": "%",
+                                                     "device_class": "battery"}),
     ("sensor.pellets_niva", "pannrum", "64", {"friendly_name": "Pelletsförråd", "unit_of_measurement": "%",
                                              "state_class": "measurement"}),
     # Energi
@@ -164,7 +173,7 @@ class DemoLink(BaseLink):
         now = _now_iso()
         for eid, area, state, attrs in ENTITIES:
             reg = {"entity_id": eid, "area_id": area, "device_id": None}
-            if eid.endswith("_signal"):
+            if eid.endswith("_signal") or eid.endswith("_batteri"):
                 reg["entity_category"] = "diagnostic"
             self.entity_reg.append(reg)
             self.states[eid] = {"entity_id": eid, "state": state, "attributes": dict(attrs),

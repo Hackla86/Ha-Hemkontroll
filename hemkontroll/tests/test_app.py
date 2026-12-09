@@ -162,3 +162,54 @@ async def test_forecast_and_camera_stream(client):
     # demoläget har ingen ström: webbläsaren faller då tillbaka på stillbilder
     assert (await client.get("/api/camera_stream/camera.entre")).status == 502
     assert (await client.get("/api/camera_stream/light.kok_tak")).status == 404
+
+
+async def test_home_alerts_theme(client):
+    home = {"sections": [{"id": "s1", "title": "Topp", "items": [{"id": "w:x", "size": "full"}]}],
+            "show": {"rooms": False}}
+    alerts = [
+        {"id": "a1", "entity": "sensor.pellets_niva", "op": "lt", "value": 20, "minutes": 5, "from": "22:00", "to": "06:00",
+         "text": " Fyll på ", "level": "warn"},
+        {"id": "a2", "type": "batteries", "value": 15, "from": "25:00", "op": "rm -rf"},
+    ]
+    r = await client.post("/api/prefs", json={"home": home, "alerts": alerts, "theme": "light"})
+    assert r.status == 200
+    prefs = (await r.json())["prefs"]
+    assert prefs["home"]["show"] == {"rooms": False} and prefs["home"]["sections"][0]["items"][0]["size"] == "full"
+    a1, a2 = prefs["alerts"]
+    assert a1["text"] == "Fyll på" and a1["from"] == "22:00" and a1["enabled"] is True
+    assert a2["type"] == "batteries" and a2["from"] == "" and a2["op"] == "lt"
+    assert prefs["theme"] == "light"
+    snap = await (await client.get("/api/snapshot")).json()
+    # batterinivån är en diagnostikentitet men skickas med när påminnelsen finns
+    assert "sensor.termometer_hall_batteri" in snap["extra"] and "sensor.termometer_hall_batteri" in snap["states"]
+    assert "sensor.pellets_niva" in snap["extra"]
+    for bad in ({"theme": "neon"}, {"home": {"show": {"tv": True}}}, {"alerts": [{"id": "a"}, {"id": "a"}]}, {"alerts": "x"}):
+        r = await client.post("/api/prefs", json=bad)
+        assert r.status == 400, bad
+
+
+async def test_prices(client):
+    r = await client.get("/api/prices/sensor.elpris")
+    body = await r.json()
+    assert len(body["prices"]) == 48 and body["unit"] == "kr/kWh"
+    assert body["prices"][1]["s"] - body["prices"][0]["s"] == 3600
+    assert (await client.get("/api/prices/sensor.kok_temperatur")).status == 404
+    assert (await client.get("/api/prices/light.kok_tak")).status == 404
+
+
+def test_price_parsers():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    from app import prices
+    tz = ZoneInfo("Europe/Stockholm")
+    now = datetime(2026, 3, 29, 12, tzinfo=timezone.utc)  # sommartid börjar: 23 timmar
+    out = prices.from_attributes({"today": list(range(23)), "tomorrow": [], "tomorrow_valid": False}, now, tz)
+    assert len(out) == 23 and out[-1]["e"] - out[0]["s"] == 23 * 3600
+    raw = [{"start": "2026-03-30T00:00:00+02:00", "end": "2026-03-30T00:15:00+02:00", "value": 1.5},
+           {"start": "2026-03-30T00:15:00+02:00", "value": 1.0}]
+    out = prices.from_attributes({"raw_today": raw}, now, tz)
+    assert [x["p"] for x in out] == [1.5, 1.0] and out[1]["e"] - out[1]["s"] == 900
+    official = [{"SE3": [{"start": "2026-03-30T22:00:00Z", "end": "2026-03-30T23:00:00Z", "price": 1234.0}]}]
+    assert prices.from_nordpool_official(official)[0]["p"] == 1.234

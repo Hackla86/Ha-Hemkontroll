@@ -12,6 +12,10 @@
   kamera, energiflöde eller en egen grupp, välj givare och tryck **Lägg till**. Tryck på en widget i redigeringsläget
   för att ändra den. Länken i energiwidgeten går till Energistyrning. Fungerar den inte, öppna Energistyrning i HA och
   kopiera adressen (delen som börjar med `/hassio/ingress/`) till widgetens länkfält.
+- **Översikten**: tryck på pennan på översikten för att välja vilka delar som syns och lägga till egna sektioner med widgets.
+- **Påminnelser** (under Inställningar): lägg till ett förslag eller en egen regel, till exempel "Pelletsförråd är under 20 %".
+  Bandet visas högst upp tills villkoret inte längre gäller. Krysset döljer det tills något ändras.
+- **Tema** (under Inställningar › Utseende): mörkt, ljust eller följ enheten.
 - **Mina system** (under Inställningar): stäng av system du inte har, så visas inte deras widgets.
 - **Inställningar** (nere i menyn): hemmets namn, färgtema, ordning på rummen, dolda enheter.
 - Tryck `/` för att söka.

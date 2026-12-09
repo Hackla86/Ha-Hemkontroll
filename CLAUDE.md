@@ -28,4 +28,9 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
   Användaren har ackumulatortank och en panna från Värmebaronen och vill ha appen så modulär som möjligt.
   Energilänkens standard `/hassio/ingress/05a20c5d_energistyrning` = sha1(repo-URL)[:8] – overifierad i användarens HA.
   Kameraström (`/api/camera_stream`) och prognos (`/api/forecast`) är bara testade i demoläget.
-- Idéer: ljust tema, larmpanel med kod, widgets på översikten, fler widgettyper (värmepump, elbil, larm).
+- 0.4.0 (2026-12-09): elpris-, pannrums- och knappwidgets, påminnelser (`alerts.js`, `prefs.alerts`), redigerbar
+  översikt (`prefs.home`, pseudosidan `home` i pages.js), ljust tema (`prefs.theme`, `:root[data-theme=light]`;
+  använd `rgba(var(--ov), …)` och färgvariablerna i CSS, inga hårdkodade vita/mörka färger).
+  Snapshot har `extra` = entiteter som widgets/påminnelser behöver (även dolda batterinivåer).
+  Testa alltid mot en nystartad demoserver – kolla att `version` i /api/snapshot stämmer (en gammal server låg kvar på 8098).
+- Idéer: elbil-widget (Polestar + go-e), effekttariff-mätare, larmpanel med kod, väggläge för surfplatta.

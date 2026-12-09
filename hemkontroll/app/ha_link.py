@@ -77,6 +77,9 @@ class BaseLink:
     async def forecast(self, entity_id: str, kind: str) -> list[dict]:  # pragma: no cover
         raise HAError("Prognos stöds inte")
 
+    async def service_response(self, domain: str, service: str, data: dict) -> dict:  # pragma: no cover
+        raise HAError("Stöds inte")
+
     async def open_stream(self, path: str):  # pragma: no cover
         """Öppnar en strömmande HTTP-förfrågan (t.ex. MJPEG). Anroparen måste anropa release()."""
         raise HAError("Direktbild stöds inte")
@@ -271,6 +274,11 @@ class HALink(BaseLink):
         }, timeout=30) or {}
         data = (res.get("response") or {}).get(entity_id) or {}
         return data.get("forecast") or []
+
+    async def service_response(self, domain: str, service: str, data: dict) -> dict:
+        res = await self._command({"type": "call_service", "domain": domain, "service": service,
+                                   "service_data": data, "return_response": True}, timeout=30) or {}
+        return res.get("response") or {}
 
     async def open_stream(self, path: str):
         assert self._session is not None

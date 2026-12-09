@@ -7,13 +7,19 @@ En snygg kontrollpanel för huset som ersätter de vanliga dashboarderna. Allt h
 
 ![Widgets](skarmdumpar/7-widgets.png)
 
+![Ljust tema](skarmdumpar/10-ljust-tema.png)
+
 ## Funktioner
 - **Egna sidor** – bygg din egen panel: egna sektioner (kategorier), välj exakt vilka enheter och rum som ska synas,
   dra och släpp för att ändra ordning och välj storlek på rutorna (liten, normal, bred, stor). Valfri sida kan vara startsida.
 - **Widgets** på egna sidor: ackumulatortank (topp/mitt/botten, laddningsgrad, kWh), panna (eld, rökgas, fram/retur,
   pellets, egna givare), väder med prognos, kamera med direktbild, energiflöde (sol, batteri, nät, hus, elpris och
   [Energistyrning](https://github.com/Hackla86/ha-energistyrning)), egna grupper, mätare, graf och klocka.
+  Även elpriskurva (idag/imorgon, billigaste perioden), pannrumsvy med rör och pumpar och egna knappar.
   Under **Mina system** stänger du av det du inte har.
+- **Översikten går att bygga om** med egna sektioner och widgets, och du väljer vilka standarddelar som syns.
+- **Påminnelser** som band högst upp: låg pelletsnivå, kall tank, öppen garageport, låga batterier …
+- **Mörkt eller ljust tema**, eller följ enheten.
 - **Översikt** med hälsning, klocka, väder, status (tända lampor, öppna fönster, olåsta lås, media) och "Släck allt".
 - **Rum** grupperade per våning, med temperatur, luftfuktighet och en knapp som tänder/släcker hela rummet.
 - **Kategorier**: alla lampor, all klimatstyrning, alla persienner osv. – grupperade per rum.
@@ -54,4 +60,6 @@ HA_URL=http://homeassistant.local:8123 HA_TOKEN=<long-lived token> DATA_DIR=./de
 | `app/demo.py` | Simulerat hus (`DEMO=1`). |
 | `app/web/pages.js` | Egna sidor: sektioner, väljare, dra och släpp. |
 | `app/web/widgets.js` | Widgets, widgetgalleri, inställningsformulär och "Mina system". |
+| `app/web/alerts.js` | Påminnelser: regler, band högst upp och formulär. |
+| `app/prices.py` | Läser elpriser för idag och imorgon från olika prisintegrationer. |
 | `app/web/` | Gränssnittet – ren JS/CSS, inga beroenden, ingen byggprocess. |

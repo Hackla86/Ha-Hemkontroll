@@ -101,6 +101,37 @@ const WTYPES = {
       { k: 'hours', label: 'Tidsperiod', kind: 'choice', def: 24, options: [[6, '6 h'], [24, '24 h'], [72, '3 dygn'], [168, 'Vecka']] },
     ],
   },
+  price: {
+    module: 'energy', name: 'Elpris', icon: 'chart', size: 'wide', title: 'Elpris',
+    desc: 'Timpriser för idag och imorgon med billiga och dyra timmar i färg.',
+    fields: [
+      { k: 'entity', label: 'Prissensor (t.ex. Nordpool)', kind: 'price', req: true, guess: /(nordpool|pris|price|spot|entsoe|tibber)/i },
+      { k: 'range', label: 'Visa', kind: 'choice', def: 'both', options: [['both', 'Idag och imorgon'], ['future', 'Från nu'], ['today', 'Bara idag']] },
+      { k: 'window', label: 'Leta billigaste period på (timmar)', kind: 'choice', def: 3, options: [[0, 'Av'], [1, '1 h'], [2, '2 h'], [3, '3 h'], [4, '4 h'], [6, '6 h']] },
+    ],
+  },
+  heatroom: {
+    module: 'tank', name: 'Pannrumsvy', icon: 'flame', size: 'big', title: 'Pannrum',
+    desc: 'Panna, tank och huset med rör och pumpar som visar flödet.',
+    fields: [
+      { k: 'boiler_temp', label: 'Panntemperatur (valfri)', kind: 'temp', guess: /^(?!.*(rök|rok|fram|retur|flue|smoke|return|supply|radiator)).*(pann|boiler)/i },
+      { k: 'boiler_status', label: 'Pannan eldar (valfri)', kind: 'onoff', guess: /(pann|boiler|brännare|brannare|burner)/i },
+      { k: 'top', label: 'Tank topp', kind: 'temp', req: true, guess: /(ack|tank|buffert|accu).*(topp|top|övre|ovre)/i },
+      { k: 'mid', label: 'Tank mitt (valfri)', kind: 'temp', guess: /(ack|tank|buffert|accu).*(mitt|mid)/i },
+      { k: 'bottom', label: 'Tank botten', kind: 'temp', req: true, guess: /(ack|tank|buffert|accu).*(botten|bottom|nedre)/i },
+      { k: 'charge_pump', label: 'Laddpump panna → tank (valfri)', kind: 'onoff', guess: /(laddpump|laddningspump|charge.?pump)/i },
+      { k: 'supply', label: 'Framledning till huset (valfri)', kind: 'temp', guess: /(radiator|värmekrets|varmekrets|heating|hus|house).*(fram|supply|flow)/i },
+      { k: 'ret', label: 'Retur från huset (valfri)', kind: 'temp', guess: /(radiator|värme|varme|heating).*(retur|return)/i },
+      { k: 'rad_pump', label: 'Cirkulationspump till huset (valfri)', kind: 'onoff', guess: /(radiatorpump|cirkulationspump|cirk|circulation)/i },
+      { k: 'min', label: 'Tanken räknas som tom vid (°C)', kind: 'num', def: 25 },
+      { k: 'max', label: 'Tanken räknas som full vid (°C)', kind: 'num', def: 85 },
+    ],
+  },
+  buttons: {
+    module: null, name: 'Knappar', icon: 'sparkle', size: 'wide', title: '',
+    desc: 'Egna knappar för scener, skript och annat, med valfri ikon och färg.',
+    fields: [{ k: 'buttons', label: 'Knappar', kind: 'buttonlist', req: true }],
+  },
   clock: {
     module: null, name: 'Klocka', icon: 'clock', size: 'wide', title: '',
     desc: 'Klocka, datum och hälsning.',
@@ -153,7 +184,11 @@ function widgetRefs(w) {
   const out = [];
   for (const [k, v] of Object.entries(w || {})) {
     if (k === 'type' || k === 'title' || k === 'link') continue;
-    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === 'string' && x.includes('.') && !x.includes(' ')) out.push(x);
+    for (let x of Array.isArray(v) ? v : [v]) {
+      if (typeof x !== 'string') continue;
+      x = x.split('|')[0];
+      if (x.includes('.') && !x.includes(' ')) out.push(x);
+    }
   }
   return out;
 }
@@ -161,6 +196,28 @@ function computeWidgetRefs() {
   S.wrefs = new Set();
   for (const w of Object.values(widgets())) widgetRefs(w).forEach((id) => S.wrefs.add(id));
 }
+
+function tankPoints(w, lo, hi) {
+  return [['top', 'Topp', 9], ['mid', 'Mitten', 50], ['bottom', 'Botten', 91]].filter(([k]) => w[k])
+    .map(([k, label, pos]) => ({ k, label, pos, id: w[k], v: num(w[k]) }));
+}
+function tankStops(pts, lo, hi) {
+  const known = pts.filter((p) => p.v != null);
+  return known.length
+    ? known.map((p) => `<stop offset="${p.pos}%" stop-color="rgb(${tempRGB(p.v, lo, hi)})"/>`).join('')
+    : '<stop offset="0" stop-color="#3a4252"/><stop offset="1" stop-color="#262c38"/>';
+}
+
+const BTN_COLORS = { amber: '245,179,66', orange: '255,140,60', red: '255,95,95', pink: '255,107,154', violet: '155,123,255',
+  blue: '79,140,255', teal: '46,196,198', green: '62,207,142' };
+const BTN_COLOR_NAMES = { amber: 'Bärnsten', orange: 'Orange', red: 'Röd', pink: 'Rosa', violet: 'Lila', blue: 'Blå', teal: 'Turkos', green: 'Grön' };
+const BTN_ICONS = ['sparkle', 'moon', 'sun', 'home', 'bed', 'sofa', 'tv', 'bulb', 'power', 'lock', 'shield', 'car', 'play', 'fan',
+  'thermo', 'flame', 'bolt', 'speaker', 'garage', 'door', 'tree', 'dining', 'kitchen', 'robot', 'script', 'star'];
+function parseBtn(str) {
+  const [id, ic, color] = String(str).split('|');
+  return { id, ic: ic || '', color: BTN_COLORS[color] ? color : 'amber' };
+}
+const defaultBtnIcon = (id) => (domainOf(id) === 'scene' ? 'sparkle' : domainOf(id) === 'script' ? 'script' : S.states[id] ? iconFor(id) : 'button');
 
 // ---------------------------------------------------------------- rendering
 function widgetHTML(wid, opts = {}) {
@@ -423,6 +480,156 @@ const WRENDER = {
     return `${whead(w.title || nameOf(id), iconFor(id), `<button class="w-big sm" data-open-sheet="${esc(id)}">${esc(valText(id))}</button>`)}<div class="w-graph">${chart}</div>`;
   },
 
+  // ------------------------------------------------ elpris
+  price(w, wid, size) {
+    const id = w.entity;
+    const c = getPrices(id);
+    const cur = S.states[id] ? `<button class="w-big sm" data-open-sheet="${esc(id)}">${esc(valText(id))}</button>` : '';
+    const head = whead(w.title, 'chart', cur);
+    if (!c.list) return `${head}<p class="hint fc-wait">${c.err ? esc(c.err) : 'Hämtar priser …'}</p>`;
+    const now = Date.now() / 1000;
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const t0 = d0 / 1000, t1 = t0 + 86400;
+    let list = c.list;
+    if (w.range === 'today') list = list.filter((x) => x.s < t1);
+    else if (w.range === 'future') list = list.filter((x) => x.e > now);
+    else list = list.filter((x) => x.e > t0);
+    if (!list.length) return `${head}<p class="hint">Inga priser att visa.</p>`;
+    const vals = list.map((x) => x.p).sort((a, b) => a - b);
+    const q = (f) => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))];
+    const lo = Math.min(0, vals[0]), hi = vals[vals.length - 1] || 1;
+    const c1 = q(0.33), c2 = q(0.67);
+    const colorOf = (p) => (p <= c1 ? '62,207,142' : p <= c2 ? '245,179,66' : '255,95,95');
+    const unit = c.unit || unitOf(id);
+    const pf = (p) => fmtNum(p, Math.abs(p) < 10 ? 2 : 0);
+    const hh = (t) => fmtTime(new Date(t * 1000));
+    const bars = list.map((x) => {
+      const h = Math.max(3, ((x.p - lo) / ((hi - lo) || 1)) * 100);
+      const isNow = x.s <= now && now < x.e, past = x.e <= now;
+      const dayStart = x.s === t1 ? ' day' : '';
+      return `<i class="${isNow ? 'now' : ''}${past ? ' past' : ''}${dayStart}" style="height:${h}%;--c:${colorOf(x.p)}" title="${hh(x.s)}: ${pf(x.p)} ${esc(unit)}"></i>`;
+    }).join('');
+    // axel: klockslag var sjätte timme
+    const span = list[list.length - 1].e - list[0].s;
+    const ticks = [];
+    // klockslag var sjätte lokal timme (räknat från midnatt, så att sommartid blir rätt)
+    for (let t = t0 - 86400; t < list[list.length - 1].e; t += 21600) {
+      if (t < list[0].s) continue;
+      const d = new Date(t * 1000);
+      if (d.getHours() % 6) continue;
+      const label = d.getHours() === 0 ? (t >= t1 ? 'Imorgon' : 'Idag') : String(d.getHours()).padStart(2, '0');
+      ticks.push(`<span style="left:${((t - list[0].s) / span) * 100}%">${label}</span>`);
+    }
+    const nowPos = now >= list[0].s && now < list[list.length - 1].e ? `<b class="pr-now" style="left:${((now - list[0].s) / span) * 100}%"></b>` : '';
+    // billigaste sammanhängande period framåt
+    let cheap = '';
+    const hours = +w.window || 0;
+    if (hours) {
+      const fut = c.list.filter((x) => x.e > now);
+      const per = fut.length > 1 ? (fut[1].s - fut[0].s) : 3600;
+      const n = Math.max(1, Math.round((hours * 3600) / per));
+      let best = null;
+      for (let i = 0; i + n <= fut.length; i++) {
+        const avg = fut.slice(i, i + n).reduce((a, x) => a + x.p, 0) / n;
+        if (!best || avg < best.avg) best = { i, avg };
+      }
+      if (best) {
+        const a = fut[best.i], b = fut[best.i + n - 1];
+        const day = a.s >= t1 ? 'imorgon ' : '';
+        cheap = `<span class="w-chip good">${icon('clock')}Billigast ${hours} h: ${day}${hh(Math.max(a.s, now))}–${hh(b.e)} · ${pf(best.avg)}</span>`;
+      }
+    }
+    const today = c.list.filter((x) => x.s >= t0 && x.s < t1);
+    const avg = today.length ? today.reduce((a, x) => a + x.p, 0) / today.length : null;
+    const min = list.reduce((a, x) => (x.p < a.p ? x : a)), max = list.reduce((a, x) => (x.p > a.p ? x : a));
+    const stats = [`<span class="w-chip">${icon('down')}${pf(min.p)} kl ${hh(min.s)}</span>`, `<span class="w-chip">${icon('up')}${pf(max.p)} kl ${hh(max.s)}</span>`,
+      avg != null && size !== 'normal' ? `<span class="w-chip">Snitt idag ${pf(avg)}</span>` : '', cheap].join('');
+    return `${head}<div class="pr-chart"><div class="pr-bars">${bars}</div>${nowPos}</div><div class="pr-axis">${ticks.join('')}</div>
+      <div class="w-chips">${stats}</div>`;
+  },
+
+  // ------------------------------------------------ pannrumsvy
+  heatroom(w, wid) {
+    const lo = numOr(w.min, 25), hi = Math.max(lo + 1, numOr(w.max, 85));
+    const g = `h${wid}`;
+    const bt = num(w.boiler_temp), sup = num(w.supply), ret = num(w.ret);
+    const pts = tankPoints(w, lo, hi);
+    const top = pts.find((p) => p.k === 'top')?.v, bottom = pts.find((p) => p.k === 'bottom')?.v;
+    let burning = null;
+    if (w.boiler_status && S.states[w.boiler_status]) burning = isOn(w.boiler_status);
+    const pumpOn = (id) => (id && S.states[id] ? isOn(id) : null);
+    const cp = pumpOn(w.charge_pump), rp = pumpOn(w.rad_pump);
+    const chargeFlow = cp ?? burning ?? false;
+    const houseFlow = rp ?? (sup != null);
+    const col = (t, fb) => (t == null ? fb : `rgb(${tempRGB(t, lo - 10, hi)})`);
+    const hot = col(bt ?? top, '#ff7a3d'), cold = col(bottom, '#4f8cff');
+    const supC = col(sup ?? top, '#ff9a3d'), retC = col(ret ?? bottom, '#4f8cff');
+    const pipe = (d, c, on, cls = '') => `<path d="${d}" class="hr-pipe-bg"/><path d="${d}" class="hr-pipe ${on ? 'on' : ''} ${cls}" style="stroke:${c}"/>`;
+    const pump = (x, y, on, id, label) => `<g class="hr-pump ${on ? 'on' : ''}" ${id ? `data-open-sheet="${esc(id)}"` : ''}>
+      <circle cx="${x}" cy="${y}" r="10"/><g class="hr-rotor" style="transform-origin:${x}px ${y}px"><path d="M${x} ${y - 6}l5 9h-10z"/></g>
+      <text x="${x}" y="${y + 22}" text-anchor="middle" class="hr-lbl">${esc(label)}</text></g>`;
+    const tl = (x, y, t, anchor = 'middle', id = '') => (t == null ? '' : `<text x="${x}" y="${y}" text-anchor="${anchor}" class="hr-t" ${id ? `data-open-sheet="${esc(id)}"` : ''}>${fmtNum(t, 1)}°</text>`);
+    const yOf = (pos) => 24 + 1.62 * pos; // tankens y för en position i %
+    const svg = `<svg class="hr-svg" viewBox="0 0 380 230" aria-hidden="false">
+      <defs><linearGradient id="${g}t" x1="0" y1="0" x2="0" y2="1">${tankStops(pts, lo, hi)}</linearGradient>
+        <radialGradient id="${g}w" cx=".5" cy=".75" r=".8"><stop offset="0" stop-color="${burning ? '#ffcf6b' : '#2a1d16'}"/><stop offset=".55" stop-color="${burning ? '#ff7a2a' : '#1a1411'}"/><stop offset="1" stop-color="${burning ? '#7a1d0c' : '#0e0c0b'}"/></radialGradient>
+        <linearGradient id="${g}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".25" stop-color="#fff" stop-opacity=".25"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
+      <!-- rör: panna ⇄ tank -->
+      ${pipe('M92 66H128V40H166', hot, chargeFlow)}
+      ${pipe('M166 190H128V178H92', cold, chargeFlow)}
+      <!-- rör: tank ⇄ hus -->
+      ${pipe('M234 40H300V88H318', supC, houseFlow)}
+      ${pipe('M318 150H272V190H234', retC, houseFlow)}
+      <!-- panna -->
+      <g class="hr-boiler" ${w.boiler_temp ? `data-open-sheet="${esc(w.boiler_temp)}"` : ''}>
+        <rect x="52" y="4" width="12" height="22" rx="2" fill="#3a4252"/>
+        ${burning ? '<g class="smoke"><circle cx="58" cy="0" r="4"/><circle cx="63" cy="-7" r="6"/></g>' : ''}
+        <rect x="14" y="22" width="80" height="186" rx="12" fill="url(#${g}s)" stroke="rgba(var(--ov),.16)"/>
+        <rect x="14" y="22" width="80" height="186" rx="12" fill="#2f3747" opacity=".85"/>
+        <rect x="24" y="34" width="60" height="22" rx="5" fill="#0b0f17"/>
+        <text x="54" y="50" text-anchor="middle" class="hr-disp" fill="${bt == null ? '#8d98ad' : `rgb(${tempRGB(bt, 20, 95)})`}">${bt == null ? '––' : fmtNum(bt, 0) + '°'}</text>
+        <rect x="26" y="104" width="56" height="58" rx="9" fill="#141922" stroke="rgba(255,255,255,.14)"/>
+        <rect x="34" y="114" width="40" height="38" rx="6" fill="url(#${g}w)"/>
+        ${burning ? `<g class="flames"><path class="fl f1" d="M44 152c-5-8 1-13 3-19 3 6 7 8 5 14-1 3-5 6-8 5z" fill="#ffb43c"/><path class="fl f2" d="M53 153c-6-10 0-17 3-24 3 7 9 10 6 19-1 4-6 6-9 5z" fill="#ff8a2a"/><path class="fl f3" d="M62 152c-4-7 1-11 3-16 2 5 6 7 4 12-1 3-4 5-7 4z" fill="#ffd06b"/></g>` : ''}
+        <text x="54" y="226" text-anchor="middle" class="hr-lbl">${burning == null ? 'Panna' : burning ? 'Panna · eldar' : 'Panna · vilar'}</text>
+      </g>
+      <!-- tank -->
+      <g class="hr-tank">
+        <rect x="166" y="16" width="68" height="194" rx="30" fill="url(#${g}t)"/>
+        <rect x="166" y="16" width="68" height="194" rx="30" fill="url(#${g}s)"/>
+        <rect x="166" y="16" width="68" height="194" rx="30" fill="none" stroke="rgba(var(--ov),.3)" stroke-width="1.5"/>
+        ${pts.map((p) => `<g data-open-sheet="${esc(p.id)}" class="hr-tank-t"><rect x="176" y="${yOf(p.pos) - 10}" width="48" height="20" rx="10" fill="rgba(0,0,0,.35)"/>
+          <text x="200" y="${yOf(p.pos) + 4.5}" text-anchor="middle" class="hr-tt">${p.v == null ? '–' : fmtNum(p.v, 0) + '°'}</text></g>`).join('')}
+        <text x="200" y="226" text-anchor="middle" class="hr-lbl">Ackumulatortank</text>
+      </g>
+      <!-- hus -->
+      <g class="hr-house"><path d="M318 82l26-22 26 22v74h-52z" fill="rgba(var(--ov),.07)" stroke="rgba(var(--ov),.25)" stroke-width="1.5"/>
+        <path d="M330 104h28M330 116h28M330 128h28" stroke="${supC}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+        <text x="344" y="176" text-anchor="middle" class="hr-lbl">Huset</text></g>
+      ${tl(128, 32, bt ?? top, 'middle', w.boiler_temp)}${tl(110, 170, bottom)}
+      ${tl(300, 32, sup, 'middle', w.supply)}${tl(272, 206, ret, 'middle', w.ret)}
+      ${w.charge_pump ? pump(147, 190, cp, w.charge_pump, 'Laddpump') : ''}
+      ${w.rad_pump ? pump(272, 150, rp, w.rad_pump, '') : ''}
+    </svg>`;
+    const pct = pts.length ? Math.round(clamp((pts.filter((p) => p.v != null).reduce((a, p) => a + p.v, 0) / (pts.filter((p) => p.v != null).length || 1) - lo) / (hi - lo), 0, 1) * 100) : null;
+    return `${whead(w.title, 'flame', pct != null && pts.some((p) => p.v != null) ? `<span class="w-big" title="Tankens laddning">${pct}<small>%</small></span>` : '')}${svg}`;
+  },
+
+  // ------------------------------------------------ knappar
+  buttons(w) {
+    const list = (w.buttons || []).map(parseBtn).filter((b) => b.id);
+    if (!list.length) return `${whead(w.title, 'sparkle')}<p class="hint">Inga knappar valda.</p>`;
+    return `${whead(w.title, null)}<div class="sbtns">${list.map((b) => {
+      const exists = !!S.states[b.id];
+      const d = domainOf(b.id);
+      const toggle = exists && !['scene', 'script', 'button', 'input_button'].includes(d);
+      const on = toggle && isOn(b.id);
+      return `<button class="sbtn ${on ? 'on' : ''} ${exists ? '' : 'unav'}" data-sbtn="${esc(b.id)}" style="--c:${BTN_COLORS[b.color]}">
+        <span class="sbtn-ic">${icon(b.ic || defaultBtnIcon(b.id))}</span><b>${esc(exists ? shortName(b.id) : 'Saknas')}</b>
+        ${toggle ? `<small>${esc(stateText(b.id))}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+  },
+
   // ------------------------------------------------ klocka
   clock(w, wid, size) {
     const now = new Date();
@@ -449,6 +656,19 @@ function getForecast(eid, mode, wid) {
       .then((r) => { c.list = r.forecast; c.err = r.forecast?.length ? null : 'Ingen prognos från väderentiteten.'; })
       .catch((e) => { c.err = e.message; })
       .finally(() => { c.t = Date.now(); c.loading = false; refreshWidgetsWhere((w) => w.type === 'weather' && w.entity === eid); if (W.type) renderWPreview(); });
+  }
+  return c;
+}
+const PRICES = {};
+function getPrices(eid) {
+  const c = PRICES[eid] || (PRICES[eid] = {});
+  const hourChanged = c.t && new Date(c.t).getHours() !== new Date().getHours();
+  if ((!c.t || hourChanged || Date.now() - c.t > (c.err ? 300e3 : 600e3)) && !c.loading) {
+    c.loading = true;
+    api(`api/prices/${encodeURIComponent(eid)}`)
+      .then((r) => { c.list = r.prices; c.unit = r.unit; c.err = null; })
+      .catch((e) => { c.err = e.message; })
+      .finally(() => { c.t = Date.now(); c.loading = false; refreshWidgetsWhere((w) => w.type === 'price' && w.entity === eid); if (W.type) renderWPreview(); });
   }
   return c;
 }
@@ -489,7 +709,7 @@ function widgetsOnState(id) {
   });
 }
 function widgetsTick() {
-  refreshWidgetsWhere((w) => w.type === 'clock' || (w.type === 'weather' && Date.now() - (FC[`${w.entity}|${w.mode || 'daily'}`]?.t || 0) > 1800e3)
+  refreshWidgetsWhere((w) => w.type === 'clock' || w.type === 'price' || (w.type === 'weather' && Date.now() - (FC[`${w.entity}|${w.mode || 'daily'}`]?.t || 0) > 1800e3)
     || (w.type === 'graph' && Date.now() - (HIST[`${w.entity}|${+w.hours || 24}`]?.t || 0) > 300e3));
 }
 
@@ -602,6 +822,8 @@ const KIND_TEST = {
   controls: (id) => ['light', 'switch', 'input_boolean', 'fan', 'humidifier', 'cover', 'media_player', 'lock'].includes(domainOf(id)),
 };
 KIND_TEST.sensors = KIND_TEST.sensor;
+KIND_TEST.buttonable = (id) => ['scene', 'script', 'button', 'input_button', 'light', 'switch', 'input_boolean', 'fan', 'cover', 'media_player'].includes(domainOf(id));
+KIND_TEST.all = () => true;
 
 function entityChoices(kind) {
   const all = [...Object.keys(S.model.entities), ...S.model.weather];
@@ -639,6 +861,17 @@ function fieldHTML(f) {
     case 'icon':
       return `<div class="field"><span>${esc(f.label)}</span><div class="icon-pick">${['layers', ...PAGE_ICONS].map((ic) =>
         `<button class="${v === ic ? 'act' : ''}" data-wf-icon="${ic}" title="${ic}">${icon(ic)}</button>`).join('')}</div></div>`;
+    case 'buttonlist': {
+      const list = (Array.isArray(v) ? v : []).map(parseBtn);
+      return `<div class="field"><span>${esc(f.label)}</span>
+        ${list.map((b, i) => `<div class="bl-row" style="--c:${BTN_COLORS[b.color]}"><span class="sbtn-ic">${icon(b.ic || defaultBtnIcon(b.id))}</span>
+          <span class="bl-name">${esc(S.states[b.id] ? nameOf(b.id) : b.id)}</span>
+          <select data-bl-icon="${i}" title="Ikon"><option value="">Standardikon</option>${BTN_ICONS.map((ic) => `<option value="${ic}" ${b.ic === ic ? 'selected' : ''}>${ic}</option>`).join('')}</select>
+          <select data-bl-color="${i}" title="Färg">${Object.keys(BTN_COLORS).map((c) => `<option value="${c}" ${b.color === c ? 'selected' : ''}>${BTN_COLOR_NAMES[c]}</option>`).join('')}</select>
+          <button class="icon-btn sm" data-bl-move="${i}" title="Flytta upp" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+          <button class="icon-btn sm" data-bl-del="${i}" title="Ta bort">${icon('close')}</button></div>`).join('')}
+        ${entitySelect({ kind: 'buttonable', req: false }, '', 'data-bl-add').replace('— Ingen —', list.length ? '+ Lägg till fler knappar …' : '+ Lägg till knapp …')}</div>`;
+    }
     case 'sensors': case 'controls': {
       const list = Array.isArray(v) ? v : [];
       return `<div class="field"><span>${esc(f.label)}</span>
@@ -682,7 +915,7 @@ function renderWPreview() {
 }
 
 function findWidgetItem(wid) {
-  for (const p of pages()) for (const s of p.sections) { const it = s.items.find((i) => i.id === `w:${wid}`); if (it) return it; }
+  for (const p of [...pages(), homePage()]) for (const s of p.sections) { const it = s.items.find((i) => i.id === `w:${wid}`); if (it) return it; }
   return null;
 }
 
@@ -693,11 +926,10 @@ function saveWidget() {
   const cfg = { ...W.cfg, type: W.type };
   const all = { ...widgets(), [W.wid]: cfg };
   if (W.isNew) {
-    const list = clonePages();
-    const sec = list.find((p) => p.id === W.pid)?.sections.find((s) => s.id === W.sid);
-    if (!sec) { toast('Sektionen finns inte längre', true); return; }
-    sec.items.push({ id: `w:${W.wid}`, size: t.size });
-    savePrefs({ widgets: all, pages: list });
+    if (!findPage(W.pid)?.sections.some((s) => s.id === W.sid)) { toast('Sektionen finns inte längre', true); return; }
+    savePrefs({ widgets: all });
+    const wid = W.wid, sid = W.sid, size = t.size;
+    editPage(W.pid, (p) => { p.sections.find((s) => s.id === sid).items.push({ id: `w:${wid}`, size }); });
     toast(`${t.name} tillagd`);
   } else {
     savePrefs({ widgets: all });
@@ -710,16 +942,18 @@ function saveWidget() {
 function deleteWidget(wid) {
   if (!confirm('Ta bort widgeten?')) return;
   const list = clonePages();
-  list.forEach((p) => p.sections.forEach((s) => { s.items = s.items.filter((i) => i.id !== `w:${wid}`); }));
-  savePages(list);
+  const home = JSON.parse(JSON.stringify(S.prefs.home || { sections: [], show: {} }));
+  home.sections = home.sections || [];
+  [...list, home].forEach((p) => p.sections.forEach((s) => { s.items = s.items.filter((i) => i.id !== `w:${wid}`); }));
+  savePrefs({ pages: list, home, widgets: pruneWidgets(list, home.sections) || widgets() });
   W.type = null;
   closePicker();
 }
 
 /** Tar bort widgetinställningar som inte längre ligger på någon sida. */
-function pruneWidgets(list) {
+function pruneWidgets(list, homeSections = S.prefs.home?.sections || []) {
   const used = new Set();
-  list.forEach((p) => p.sections.forEach((s) => s.items.forEach((i) => { if (isWidgetItem(i.id)) used.add(i.id.slice(2)); })));
+  [...list, { sections: homeSections }].forEach((p) => p.sections.forEach((s) => s.items.forEach((i) => { if (isWidgetItem(i.id)) used.add(i.id.slice(2)); })));
   const all = widgets();
   if (Object.keys(all).every((k) => used.has(k))) return null;
   return Object.fromEntries(Object.entries(all).filter(([k]) => used.has(k)));
@@ -755,6 +989,12 @@ function widgetClick(t) {
     W.cfg[b.dataset.wfDel] = (W.cfg[b.dataset.wfDel] || []).filter((x) => x !== b.dataset.v);
     renderWForm(); return true;
   }
+  if ((b = t.closest('[data-bl-del]'))) { W.cfg.buttons.splice(+b.dataset.blDel, 1); renderWForm(); return true; }
+  if ((b = t.closest('[data-bl-move]'))) {
+    const i = +b.dataset.blMove, l = W.cfg.buttons;
+    if (i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]];
+    renderWForm(); return true;
+  }
   if (t.closest('#wPreview')) return true;
 
   const el = t.closest('.widget[data-wid]');
@@ -768,6 +1008,15 @@ function widgetClick(t) {
   if (t.closest('[data-open-sheet]')) return false;
   if ((b = t.closest('[data-wfc]'))) { (WSTATE[wid] ||= {}).mode = b.dataset.wfc; refreshWidget(el); return true; }
   if (t.closest('[data-group-toggle]')) { groupToggle(w); return true; }
+  if ((b = t.closest('[data-sbtn]'))) {
+    const id = b.dataset.sbtn, d = domainOf(id);
+    if (!S.states[id]) return true;
+    b.classList.add('busy'); setTimeout(() => b.classList.remove('busy'), 1200);
+    if (PRIMARY.has(d)) primaryAction(id, null);
+    else if (d === 'cover' || d === 'media_player') call(d, d === 'cover' ? 'toggle' : 'media_play_pause', { entity_id: id });
+    else openSheet(id);
+    return true;
+  }
   if ((b = t.closest('[data-group-item]'))) {
     const id = b.dataset.groupItem, d = domainOf(id);
     if (PRIMARY.has(d)) primaryAction(id, b);
@@ -787,6 +1036,16 @@ function setupWidgets() {
       return;
     }
     if (!W.type) return;
+    if (el.dataset.blAdd !== undefined) {
+      if (el.value) W.cfg.buttons = [...(W.cfg.buttons || []), `${el.value}||amber`];
+      renderWForm(); return;
+    }
+    if (el.dataset.blIcon !== undefined || el.dataset.blColor !== undefined) {
+      const i = +(el.dataset.blIcon ?? el.dataset.blColor), b = parseBtn(W.cfg.buttons[i]);
+      if (el.dataset.blIcon !== undefined) b.ic = el.value; else b.color = el.value;
+      W.cfg.buttons[i] = `${b.id}|${b.ic}|${b.color}`;
+      renderWForm(); return;
+    }
     if (el.dataset.wfAdd) {
       if (el.value) W.cfg[el.dataset.wfAdd] = [...(W.cfg[el.dataset.wfAdd] || []), el.value].filter((x, i, a) => a.indexOf(x) === i);
       renderWForm(); return;

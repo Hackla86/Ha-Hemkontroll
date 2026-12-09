@@ -8,7 +8,9 @@ const PAGE_ICONS = ['grid', 'home', 'star', 'sofa', 'bed', 'kitchen', 'bath', 'd
 
 const newId = (prefix) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const pages = () => S.prefs.pages || [];
-const findPage = (pid) => pages().find((p) => p.id === pid);
+const HOME_ID = 'home';
+function homePage() { return { id: HOME_ID, title: 'Översikt', icon: 'home', sections: S.prefs.home?.sections || [] }; }
+const findPage = (pid) => (pid === HOME_ID ? homePage() : pages().find((p) => p.id === pid));
 const clonePages = () => JSON.parse(JSON.stringify(pages()));
 
 function savePages(list, extra = {}) {
@@ -17,6 +19,16 @@ function savePages(list, extra = {}) {
 }
 
 function editPage(pid, fn) {
+  if (pid === HOME_ID) {
+    const home = JSON.parse(JSON.stringify(S.prefs.home || {}));
+    const p = { id: HOME_ID, sections: home.sections || [] };
+    fn(p, null);
+    home.sections = p.sections;
+    home.show = home.show || {};
+    const pruned = pruneWidgets(pages(), home.sections);
+    savePrefs({ home, ...(pruned ? { widgets: pruned } : {}) });
+    return;
+  }
   const list = clonePages();
   const p = list.find((x) => x.id === pid);
   if (!p) return;
@@ -225,7 +237,32 @@ function settingsPagesHTML() {
 }
 
 // ---------------------------------------------------------------- klick och ändringar
-function currentPageId() { const r = route(); return r.view === 'page' ? r.id : null; }
+function currentPageId() {
+  if (S.query) return null;
+  const r = route();
+  return r.view === 'page' ? r.id : r.view === 'home' ? HOME_ID : null;
+}
+
+/** Översiktens egna sektioner (enheter, rum och widgets) och redigeringsknappar. */
+function homeSectionsHTML() {
+  const p = homePage();
+  let html = p.sections.map((sec, i) => sectionHTML(p, sec, i)).join('');
+  if (S.edit) {
+    html += `<div class="add-sec">
+      <button class="add-big" data-sec-add="entities">${icon('widget')}<span>Ny sektion för widgets och enheter</span></button>
+      <button class="add-big" data-sec-add="rooms">${icon('home')}<span>Ny sektion med rum</span></button></div>`;
+  }
+  return html;
+}
+
+const HOME_BLOCK_NAMES = { hero: 'Hälsning, klocka och väder', chips: 'Statusraden', scenes: 'Scener och skript', favorites: 'Favoriter', rooms: 'Rum', loose: 'Enheter utan rum' };
+function homeEditorHTML() {
+  const show = S.prefs.home?.show || {};
+  return `<section class="card page-editor home-editor"><h2>Anpassa översikten</h2>
+    <p class="hint">Välj vad som ska synas. Lägg till egna sektioner med widgets och enheter längre ner. Dra rutor för att flytta dem.</p>
+    <div class="home-blocks">${Object.entries(HOME_BLOCK_NAMES).map(([k, n]) => `<label class="check"><input type="checkbox" data-home-block="${k}" ${show[k] !== false ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+  </section>`;
+}
 
 function pageClick(t) {
   let b;
@@ -319,6 +356,12 @@ function setupPages() {
     } else if (t.id === 'setStart') savePrefs({ start_page: t.value });
     else if (t.id === 'setShowRooms') savePrefs({ show_rooms: t.checked });
     else if (t.id === 'setShowCats') savePrefs({ show_categories: t.checked });
+    else if (t.dataset.homeBlock) {
+      const home = JSON.parse(JSON.stringify(S.prefs.home || {}));
+      home.sections = home.sections || [];
+      home.show = { ...(home.show || {}), [t.dataset.homeBlock]: t.checked };
+      savePrefs({ home });
+    }
   });
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'pickSearch') { P.q = ev.target.value.trim(); renderPickList(); }

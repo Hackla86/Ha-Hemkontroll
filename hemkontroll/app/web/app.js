@@ -34,6 +34,7 @@ async function savePrefs(changes) {
   Object.assign(S.prefs, changes);
   S.hidden = new Set(S.prefs.hidden);
   computeWidgetRefs();
+  applyTheme();
   render();
   try { const r = await api('api/prefs', changes); S.prefs = r.prefs; S.hidden = new Set(S.prefs.hidden); computeWidgetRefs(); }
   catch (e) { toast('Kunde inte spara: ' + e.message, true); }
@@ -67,13 +68,15 @@ function applySnapshot(m) {
   }
   S.areaMap = Object.fromEntries(m.areas.map((a) => [a.id, a]));
   document.documentElement.style.setProperty('--accent', ACCENTS[S.prefs.accent] || ACCENTS.amber);
+  S.extra = new Set(m.extra || []);
+  applyTheme();
   banner();
   render();
   if (S.sheet) { if (S.model.entities[S.sheet]) updateSheet(); else closeSheet(); }
 }
 
 function applyState(id, state) {
-  if (!S.model || !(id in S.model.entities || S.model.weather.includes(id) || S.wrefs?.has(id))) return;
+  if (!S.model || !(id in S.model.entities || S.model.weather.includes(id) || S.wrefs?.has(id) || S.extra?.has(id))) return;
   if (state) S.states[id] = state; else delete S.states[id];
   $$(`[data-eid="${CSS.escape(id)}"]`).forEach((el) => {
     if (el.classList.contains('tile') && !el.classList.contains('dragging')) el.outerHTML = tileHTML(id, tileOpts(el));
@@ -82,6 +85,16 @@ function applyState(id, state) {
   widgetsOnState(id);
   if (S.sheet === id && !S.dragging) updateSheet();
 }
+
+const lightQuery = window.matchMedia('(prefers-color-scheme: light)');
+function applyTheme() {
+  const mode = S.prefs.theme || 'dark';
+  const theme = mode === 'auto' ? (lightQuery.matches ? 'light' : 'dark') : mode;
+  if (document.documentElement.dataset.theme === theme) return;
+  document.documentElement.dataset.theme = theme;
+  $('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#eef1f6' : '#0b0f17');
+}
+lightQuery.addEventListener?.('change', applyTheme);
 
 function banner() {
   const el = $('#banner');
@@ -408,6 +421,7 @@ function render() {
   $('#title').textContent = title;
   document.title = `${title} · ${S.prefs.title || 'Hemkontroll'}`;
   $('#view').innerHTML = html;
+  $('#alerts').innerHTML = LIVE.alerts();
   document.body.classList.toggle('editing', S.edit);
   $('#editBtn').classList.toggle('act', S.edit);
   $('#editBtn').title = S.edit ? 'Klar' : 'Redigera';
@@ -495,7 +509,8 @@ LIVE.chips = () => {
   const lights = lightsOn(all);
   chips.push(`<a class="chip ${lights.length ? 'warm' : ''}" href="#/kategori/light">${icon('bulb')}<span>${lights.length ? `${lights.length} ${lights.length === 1 ? 'lampa tänd' : 'lampor tända'}` : 'Alla lampor släckta'}</span></a>`);
   const temps = all.filter((id) => domainOf(id) === 'sensor' && ent(id).device_class === 'temperature' && ent(id).area && Number.isFinite(parseFloat(st(id).s)));
-  const inside = temps.filter((id) => !isOutdoor(ent(id).area)).map((id) => parseFloat(st(id).s));
+  // bara rimliga rumstemperaturer: panna, tank och frys ska inte påverka snittet inne
+  const inside = temps.filter((id) => !isOutdoor(ent(id).area)).map((id) => parseFloat(st(id).s)).filter((v) => v >= 5 && v <= 35);
   const outside = temps.filter((id) => isOutdoor(ent(id).area)).map((id) => parseFloat(st(id).s));
   if (inside.length) chips.push(`<span class="chip">${icon('thermo')}<span>Inne ${fmtNum(inside.reduce((x, y) => x + y) / inside.length, 1)}°</span></span>`);
   if (outside.length && !S.model.weather.length) chips.push(`<span class="chip">${icon('tree')}<span>Ute ${fmtNum(outside[0], 1)}°</span></span>`);
@@ -541,19 +556,25 @@ function roomCard(a) {
 }
 
 function viewHome() {
+  const show = (k) => S.prefs.home?.show?.[k] !== false;
   const favs = S.prefs.favorites.filter((id) => S.model.entities[id] && visible(id));
   const scenes = entitiesWhere((e, id) => (e.domain === 'scene' || e.domain === 'script') && visible(id));
-  let html = `<section class="hero">${live('hero', '', 'div', 'hero-inner')}</section>
-    ${live('chips', '', 'div', 'chips')}`;
-  if (scenes.length) {
+  let html = S.edit ? homeEditorHTML() : '';
+  if (show('hero')) html += `<section class="hero">${live('hero', '', 'div', 'hero-inner')}</section>`;
+  if (show('chips')) html += live('chips', '', 'div', 'chips');
+  html += homeSectionsHTML();
+  if (show('scenes') && scenes.length) {
     html += `<div class="scene-row">${scenes.map((id) => `<button class="scene-btn" data-scene="${esc(id)}">${icon(domainOf(id) === 'scene' ? 'sparkle' : 'script')}<span>${esc(displayName(id))}</span></button>`).join('')}</div>`;
   }
-  html += `<section><div class="sec-head"><h2>${icon('star')}Favoriter</h2>${favs.length ? '<a href="#/favoriter">Visa alla</a>' : ''}</div>`;
-  html += favs.length ? tilesGrid(favs, { fav: true })
-    : `<p class="empty">Inga favoriter än. Tryck på ${icon('pencil')} uppe till höger och sedan på stjärnan på de enheter du använder mest.</p>`;
-  html += `</section><section><div class="sec-head"><h2>${icon('home')}Rum</h2></div>${live('rooms')}</section>`;
+  if (show('favorites')) {
+    html += `<section><div class="sec-head"><h2>${icon('star')}Favoriter</h2>${favs.length ? '<a href="#/favoriter">Visa alla</a>' : ''}</div>`;
+    html += favs.length ? tilesGrid(favs, { fav: true })
+      : `<p class="empty">Inga favoriter än. Tryck på ${icon('pencil')} uppe till höger och sedan på stjärnan på de enheter du använder mest.</p>`;
+    html += '</section>';
+  }
+  if (show('rooms')) html += `<section><div class="sec-head"><h2>${icon('home')}Rum</h2></div>${live('rooms')}</section>`;
   const loose = entitiesWhere((e, id) => !e.area && e.category !== 'sensor' && e.domain !== 'scene' && e.domain !== 'script' && visible(id));
-  if (loose.length) html += `<section><div class="sec-head"><h2>${icon('grid')}Utan rum</h2></div>${tilesGrid(loose)}</section>`;
+  if (show('loose') && loose.length) html += `<section><div class="sec-head"><h2>${icon('grid')}Utan rum</h2></div>${tilesGrid(loose)}</section>`;
   return { title: 'Översikt', html };
 }
 
@@ -629,9 +650,11 @@ function viewSearch() {
 function viewSettings() {
   const p = S.prefs;
   const hidden = p.hidden.filter((id) => S.model.entities[id]);
-  const html = `${settingsModulesHTML()}${settingsPagesHTML()}
+  const html = `${settingsModulesHTML()}${settingsAlertsHTML()}${settingsPagesHTML()}
   <section class="card settings">
     <h2>Utseende</h2>
+    <div class="field"><span>Tema</span><div class="seg theme-seg">${[['dark', 'moon', 'Mörkt'], ['light', 'sun', 'Ljust'], ['auto', 'partcloud', 'Följ enheten']].map(([k, ic, n]) =>
+      `<button class="seg-btn ${(p.theme || 'dark') === k ? 'act' : ''}" data-theme-set="${k}">${icon(ic)}<span>${n}</span></button>`).join('')}</div></div>
     <label class="field"><span>Namn på hemmet</span><input id="setTitle" maxlength="40" value="${esc(p.title)}"></label>
     <div class="field"><span>Färgtema</span><div class="swatches">${Object.entries(ACCENTS).map(([k, v]) =>
       `<button class="swatch ${p.accent === k ? 'act' : ''}" data-accent="${k}" style="--c:${v}" title="${ACCENT_NAMES[k]}"></button>`).join('')}</div></div>
@@ -1055,7 +1078,7 @@ function setupClicks() {
     const inSheet = t.closest('#sheet');
     const tile = t.closest('.tile');
     let b;
-    if (widgetClick(t) || pageClick(t)) return;
+    if (alertClick(t) || widgetClick(t) || pageClick(t)) return;
     if ((b = t.closest('[data-close]')) || t.id === 'sheetWrap') { closeSheet(); return; }
     if ((b = t.closest('[data-fav-toggle]'))) { toggleFav(inSheet ? S.sheet : tile.dataset.eid); return; }
     if ((b = t.closest('[data-hide-toggle]'))) { toggleHidden(inSheet ? S.sheet : tile.dataset.eid); return; }
@@ -1092,6 +1115,7 @@ function setupClicks() {
     }
     if ((b = t.closest('[data-scene]'))) { primaryAction(b.dataset.scene, b); return; }
     if ((b = t.closest('[data-room]'))) { location.hash = `#/rum/${encodeURIComponent(b.dataset.room)}`; return; }
+    if ((b = t.closest('[data-theme-set]'))) { savePrefs({ theme: b.dataset.themeSet }); return; }
     if ((b = t.closest('[data-accent]'))) { savePrefs({ accent: b.dataset.accent }); document.documentElement.style.setProperty('--accent', ACCENTS[b.dataset.accent]); return; }
     if ((b = t.closest('[data-area-move]'))) {
       const order = S.model.areas.map((a) => a.id), i = order.indexOf(b.dataset.areaMove), j = i + +b.dataset.dir;
@@ -1140,7 +1164,7 @@ function tick() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  setupClicks(); setupSliders(); setupTileDrag(); setupPages(); setupWidgets();
+  setupClicks(); setupSliders(); setupTileDrag(); setupPages(); setupWidgets(); setupAlerts();
   connect();
   setInterval(tick, 15000);
   const firstTick = setInterval(() => { if (S.model) { tick(); clearInterval(firstTick); } }, 200);

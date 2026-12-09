@@ -11,9 +11,10 @@ from aiohttp import WSMsgType, web
 
 from .ha_link import BaseLink, HAError, HALink
 from .model import build_model, service_allowed
-from .prefs import PrefsStore, widget_refs
+from . import prices
+from .prefs import PrefsStore, alert_refs, widget_refs
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 IMAGE_PATH_RE = re.compile(r"^/api/(media_player_proxy|image_proxy|camera_proxy)/[a-z_]+\.[a-z0-9_]+(\?[\w=&%.\-]*)?$")
@@ -39,7 +40,10 @@ def snapshot(app: web.Application) -> dict:
     link: BaseLink = app["link"]
     prefs = app["prefs"].values
     model = build_model(link.areas, link.floors, link.devices, link.entity_reg, link.states, prefs)
-    wanted = set(model["entities"]) | set(model["weather"]) | widget_refs(prefs)
+    extra = widget_refs(prefs) | alert_refs(prefs)
+    if any(a.get("type") == "batteries" and a.get("enabled") for a in prefs.get("alerts") or []):
+        extra |= battery_ids(link.states)
+    wanted = set(model["entities"]) | set(model["weather"]) | extra
     return {
         "type": "snapshot",
         "connected": link.connected,
@@ -48,7 +52,20 @@ def snapshot(app: web.Application) -> dict:
         **model,
         "states": {eid: _slim(link.states[eid]) for eid in wanted if eid in link.states},
         "prefs": prefs,
+        "extra": sorted(e for e in extra if e in link.states),
     }
+
+
+def battery_ids(states: dict) -> set[str]:
+    """Batterinivåer (ofta diagnostikentiteter som annars inte skickas) för påminnelsen om låga batterier."""
+    out = set()
+    for eid, st in states.items():
+        a = st.get("attributes") or {}
+        if a.get("device_class") != "battery":
+            continue
+        if (eid.startswith("sensor.") and a.get("unit_of_measurement") == "%") or eid.startswith("binary_sensor."):
+            out.add(eid)
+    return out
 
 
 def _slim(state: dict | None) -> dict | None:
@@ -147,6 +164,53 @@ async def get_forecast(request):
         return web.json_response({"error": f"Kunde inte hämta prognosen: {e}"}, status=502)
     cache[(eid, kind)] = (now, fc)
     return web.json_response({"forecast": fc})
+
+
+PRICE_TTL = 600
+
+
+async def get_prices(request):
+    """Elpriser för idag och imorgon från en prissensor."""
+    from datetime import date, datetime, timedelta, timezone
+    from zoneinfo import ZoneInfo
+
+    link = _link(request)
+    eid = request.match_info["entity_id"]
+    st = link.states.get(eid)
+    if not eid.startswith("sensor.") or st is None:
+        raise web.HTTPNotFound(text="Okänd prissensor")
+    try:
+        tz = ZoneInfo(link.config.get("time_zone") or "Europe/Stockholm")
+    except Exception:  # noqa: BLE001
+        tz = timezone.utc
+    now = datetime.now(timezone.utc)
+    unit = (st.get("attributes") or {}).get("unit_of_measurement") or ""
+    slots = prices.from_attributes(st.get("attributes") or {}, now, tz)
+    if not slots:
+        reg = next((r for r in link.entity_reg if r.get("entity_id") == eid), {})
+        if reg.get("platform") == "nordpool" and reg.get("config_entry_id"):
+            cache = request.app["prices"]
+            today = now.astimezone(tz).date()
+            hit = cache.get(eid)
+            loop_now = asyncio.get_running_loop().time()
+            if hit and hit[0] == today and loop_now - hit[1] < PRICE_TTL:
+                slots = hit[2]
+            else:
+                responses = []
+                for offset in (0, 1):
+                    day: date = today + timedelta(days=offset)
+                    try:
+                        responses.append(await link.service_response("nordpool", "get_prices_for_date",
+                                                                     {"config_entry": reg["config_entry_id"], "date": day.isoformat()}))
+                    except HAError as e:
+                        if offset == 0:
+                            return web.json_response({"error": f"Kunde inte hämta priser: {e}"}, status=502)
+                slots = prices.from_nordpool_official(responses)
+                cache[eid] = (today, loop_now, slots)
+            unit = unit or "kr/kWh"
+    if not slots:
+        return web.json_response({"error": "Sensorn har ingen prislista för idag och imorgon."}, status=404)
+    return web.json_response({"prices": slots, "unit": unit})
 
 
 async def get_camera_stream(request):
@@ -248,6 +312,7 @@ def create_app(link: BaseLink | None = None, data_dir: str | None = None, restri
     app["prefs"] = PrefsStore(data_dir or os.environ.get("DATA_DIR", "/data"))
     app["clients"] = set()
     app["forecasts"] = {}
+    app["prices"] = {}
     app["restrict"] = bool(os.environ.get("SUPERVISOR_TOKEN")) if restrict is None else restrict
     app.router.add_get("/", index)
     app.router.add_get("/api/snapshot", get_snapshot)
@@ -259,6 +324,7 @@ def create_app(link: BaseLink | None = None, data_dir: str | None = None, restri
     app.router.add_get("/api/image", get_image)
     app.router.add_get("/api/forecast/{entity_id}", get_forecast)
     app.router.add_get("/api/camera_stream/{entity_id}", get_camera_stream)
+    app.router.add_get("/api/prices/{entity_id}", get_prices)
     app.router.add_static("/static/", WEB_DIR)
     app.on_startup.append(_startup)
     app.on_cleanup.append(_cleanup)

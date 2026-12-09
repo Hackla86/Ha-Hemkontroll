@@ -1,5 +1,19 @@
 # Ändringslogg
 
+## 0.4.0
+- **Elpris-widget**: staplar för idag och imorgon där billiga timmar är gröna och dyra röda, nuvarande timme markerad,
+  lägsta/högsta pris, snitt och den billigaste perioden framåt (1–6 h). Läser Nordpool (HACS och den officiella
+  integrationen), Entso-e och Energi Data Service.
+- **Pannrumsvy**: panna, ackumulatortank och huset med rör som färgas efter temperaturen, flöden som rör sig och
+  pumpar som snurrar när de går.
+- **Knappar**: egna knappar för scener, skript, uttag och annat, med valfri ikon och färg.
+- **Påminnelser** (Inställningar): band högst upp när ett villkor är uppfyllt, t.ex. låg pelletsnivå, kall tank,
+  garageporten öppen efter 22 eller låga batterier. Med fördröjning, tidsfönster och nivå (varning/information).
+  Färdiga förslag finns att lägga till med ett klick.
+- **Översikten går att bygga om**: egna sektioner med widgets, enheter och rum, och val av vilka standarddelar som syns.
+- **Ljust tema**: välj mörkt, ljust eller följ enheten under Inställningar › Utseende.
+- Rättat: snittemperaturen "Inne" räknar inte längre med pannans och tankens givare.
+
 ## 0.3.0
 - **Widgets** på egna sidor: tryck på pennan och **Lägg till widget** i en sektion. Välj typ i galleriet och ställ in den
   i ett formulär med förhandsvisning. Givare föreslås automatiskt utifrån namnen.
