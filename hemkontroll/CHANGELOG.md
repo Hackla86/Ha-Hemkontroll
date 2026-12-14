@@ -1,5 +1,9 @@
 # Ändringslogg
 
+## 0.4.3
+- Pannrumsvyn har ett nytt valfritt fält, "Temperatur inne i huset", som visas inne i huset. Klicka på värdet för
+  att öppna givaren.
+
 ## 0.4.2
 - Pannrumsvyn visar en bricka "Eldar"/"Släckt" uppe till höger när en givare för pannans drift är vald
   (t.ex. en Shellys ingång som känner av brännaren). "Vilar" heter nu "Släckt".

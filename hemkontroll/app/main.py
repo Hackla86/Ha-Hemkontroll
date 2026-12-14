@@ -14,7 +14,7 @@ from .model import build_model, service_allowed
 from . import prices
 from .prefs import PrefsStore, alert_refs, widget_refs
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 INGRESS_IPS = {"172.30.32.2", "127.0.0.1", "::1"}
 IMAGE_PATH_RE = re.compile(r"^/api/(media_player_proxy|image_proxy|camera_proxy)/[a-z_]+\.[a-z0-9_]+(\?[\w=&%.\-]*)?$")

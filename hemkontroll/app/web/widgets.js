@@ -123,6 +123,7 @@ const WTYPES = {
       { k: 'supply', label: 'Framledning till huset (valfri)', kind: 'temp', guess: /(radiator|värmekrets|varmekrets|heating|hus|house).*(fram|supply|flow)/i },
       { k: 'ret', label: 'Retur från huset (valfri)', kind: 'temp', guess: /(radiator|värme|varme|heating).*(retur|return)/i },
       { k: 'rad_pump', label: 'Cirkulationspump till huset (valfri)', kind: 'onoff', guess: /(radiatorpump|cirkulationspump|cirk|circulation)/i },
+      { k: 'indoor', label: 'Temperatur inne i huset (valfri)', kind: 'temp', guess: /^(?!.*(fram|retur|supply|return|flow|radiator|pann|boiler|tank|ack|ute|outdoor)).*(inne|inomhus|indoor|vardagsrum|living|hall)/i },
       { k: 'min', label: 'Tanken räknas som tom vid (°C)', kind: 'num', def: 25 },
       { k: 'max', label: 'Tanken räknas som full vid (°C)', kind: 'num', def: 85 },
     ],
@@ -552,7 +553,7 @@ const WRENDER = {
   heatroom(w, wid) {
     const lo = numOr(w.min, 25), hi = Math.max(lo + 1, numOr(w.max, 85));
     const g = `h${wid}`;
-    const bt = num(w.boiler_temp), sup = num(w.supply), ret = num(w.ret);
+    const bt = num(w.boiler_temp), sup = num(w.supply), ret = num(w.ret), inT = num(w.indoor);
     const pts = tankPoints(w, lo, hi);
     const top = pts.find((p) => p.k === 'top')?.v, bottom = pts.find((p) => p.k === 'bottom')?.v;
     let burning = null;
@@ -604,7 +605,10 @@ const WRENDER = {
       </g>
       <!-- hus -->
       <g class="hr-house"><path d="M318 82l26-22 26 22v74h-52z" fill="rgba(var(--ov),.07)" stroke="rgba(var(--ov),.25)" stroke-width="1.5"/>
-        <path d="M330 104h28M330 116h28M330 128h28" stroke="${supC}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+        ${inT == null ? `<path d="M330 104h28M330 116h28M330 128h28" stroke="${supC}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`
+          : `<g class="hr-in" data-open-sheet="${esc(w.indoor)}"><title>Temperatur inne i huset</title><rect x="322" y="86" width="44" height="26" rx="8"/>
+          <text x="344" y="104" text-anchor="middle">${fmtNum(inT, 1)}°</text></g>
+          <path d="M332 124h24M332 134h24M332 144h24" stroke="${supC}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`}
         <text x="344" y="176" text-anchor="middle" class="hr-lbl">Huset</text>
         ${sup != null && ret != null ? `<g class="hr-dt" data-open-sheet="${esc(w.ret)}"><rect x="314" y="184" width="60" height="22" rx="11"/>
           <text x="344" y="199" text-anchor="middle">ΔT ${fmtNum(sup - ret, 1)}°</text><title>Skillnad mellan framledning och retur</title></g>` : ''}</g>

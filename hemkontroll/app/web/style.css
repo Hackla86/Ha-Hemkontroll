@@ -935,6 +935,9 @@ input.switch:checked::after { transform: translateX(18px); }
 .theme-seg .seg-btn svg { width: 17px; height: 17px; }
 .seg-btn.act { color: #16110a; }
 .hr-dt { cursor: pointer; }
+.hr-in { cursor: pointer; }
+.hr-in rect { fill: rgba(var(--ov), .08); stroke: rgba(var(--ov), .22); }
+.hr-in text { fill: var(--text); font: 700 14px Inter, system-ui, sans-serif; }
 .hr-dt rect { fill: rgba(var(--accent), .16); stroke: rgba(var(--accent), .45); }
 .hr-dt text { fill: var(--text); font: 700 11px Inter, system-ui, sans-serif; }
 .w-head .w-pill + .w-big { margin-left: 8px; }
