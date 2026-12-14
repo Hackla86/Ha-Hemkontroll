@@ -35,6 +35,9 @@ Samma upplägg som systerprojektet `~/projekt/ha-energistyrning`.
   Testa alltid mot en nystartad demoserver – kolla att `version` i /api/snapshot stämmer (en gammal server låg kvar på 8098).
 - 0.4.1: ΔT mellan framledning och retur till huset i pannrumsvyn. 0.4.2: brickan Eldar/Släckt i pannrumsvyn.
   Allt till och med 0.4.2 är pushat (2026-12-09). Push fungerar nu utan att fråga efter token (sparade inloggningsuppgifter).
+- 0.4.3 (2026-12-14): valfritt fält `indoor` (temperatur inne i huset) i pannrumsvyn, visas som bricka i huset.
+  Pushad, uppdaterad och bekräftad fungerande i användarens HA. Commits görs med
+  `git -c user.name=Hackla86 -c user.email=Hackla86@users.noreply.github.com` (ingen global git-identitet).
 - Användarens plan: läsa av brännaren med en Shellys SW-ingång (läge Switch, relä Detached) och välja den som
   "Pannan eldar" i pannrumsvyn och "Drift / eldar" i panna-widgeten. Inte installerad än. Om ingången inte syns i
   listan kan den vara en diagnostikentitet eller en event-entitet (Button-läge) som filtreras bort av modellen.
